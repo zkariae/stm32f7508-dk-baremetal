@@ -5,7 +5,7 @@
 \brief      Minimal HIL protocol constants for the bench firmware.
 
 \author     Z. BEN-AKKA
-\version    1.12
+\version    1.13
 \date       26/11/2026
 
 \details
@@ -29,6 +29,7 @@
 | 1.10    | 25/11/2026 | Z. BEN-AKKA | Protocol 1.5: LCD_TEXT command name. |
 | 1.11    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW limits; fw 1.6.0. |
 | 1.12    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW states, counter keys and poll period. |
+| 1.13    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW command name. |
 ****************************
 */
 
@@ -210,6 +211,7 @@
 #define HIL_CMD_LCD_TEXT     "LCD_TEXT"
 #define HIL_CMD_TOUCH_ID     "TOUCH_ID"
 #define HIL_CMD_TOUCH_READ   "TOUCH_READ"
+#define HIL_CMD_TOUCH_DRAW   "TOUCH_DRAW"
 #define HIL_CAPS_TOTAL_MIN   2u
 #define HIL_CAPS_TOTAL_MAX   255u
 
