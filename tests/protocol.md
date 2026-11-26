@@ -5,8 +5,8 @@
 \brief      HIL firmware-to-host protocol specification.
 
 \author     Z. BEN-AKKA
-\version    1.14
-\date       25/11/2026
+\version    1.15
+\date       26/11/2026
 
 \details
   Specifies the HIL host-firmware serial interface, including record syntax,
@@ -32,6 +32,7 @@
 | 1.12    | 20/11/2026 | Z. BEN-AKKA | Specify LCD_CIRCLE (section 6.23); protocol 1.4. |
 | 1.13    | 20/11/2026 | Z. BEN-AKKA | Specify LCD_LINE (section 6.24); protocol 1.4. |
 | 1.14    | 25/11/2026 | Z. BEN-AKKA | Specify LCD_TEXT (section 6.25); protocol 1.5. |
+| 1.15    | 26/11/2026 | Z. BEN-AKKA | Specify TOUCH_DRAW (section 6.26); protocol 1.6. |
 ****************************
 -->
 
@@ -50,11 +51,11 @@ the STM32F7508-DK HIL bench firmware. It specifies:
 - timeouts and recovery.
 
 
-The command set of protocol 1.5 contains `HELLO`, `CAPS`, `LED_SET`,
+The command set of protocol 1.6 contains `HELLO`, `CAPS`, `LED_SET`,
 `LED_GET`, `QSPI_ID`, `QSPI_READ`, `QSPI_ERASE`, `QSPI_WRITE`, `GPIO_CONFIG`,
 `LCD_INIT`, `LCD_CLOCK`, `LCD_TIMING`, `LCD_LAYER`, `LCD_SCAN`, `LCD_FILL`,
-`LCD_PIXEL`, `LCD_CIRCLE`, `LCD_LINE`, `LCD_TEXT`, `TOUCH_ID` and
-`TOUCH_READ`. Additional commands SHALL be specified in section 6 before either
+`LCD_PIXEL`, `LCD_CIRCLE`, `LCD_LINE`, `LCD_TEXT`, `TOUCH_ID`, `TOUCH_READ`
+and `TOUCH_DRAW`. Additional commands SHALL be specified in section 6 before either
 endpoint implements them.
 
 ### 1.1 Conventions
@@ -159,7 +160,7 @@ This document uses three independent version identifiers:
 | Protocol version | `proto` field of the readiness banner | Identifies the wire protocol implemented by the firmware. |
 | Firmware version | `fw` field of the readiness banner | Identifies the firmware image. |
 
-This revision of the document specifies protocol version **1.5**. A document
+This revision of the document specifies protocol version **1.6**. A document
 revision MAY change without changing the protocol version, for example to
 clarify wording.
 
@@ -512,20 +513,20 @@ RESULT id=2 status=OK total=8 start=0 names=HELLO,CAPS,LED_SET,LED_GET,QSPI_ID,Q
 END id=2
 ```
 
-Example (informative), with three pages, for the twenty-one commands of
-protocol 1.5. The second page stops before `LCD_PIXEL`: the room for
+Example (informative), with three pages, for the twenty-two commands of
+protocol 1.6. The second page stops before `LCD_PIXEL`: the room for
 ` next=15` must remain. The pages are the same for every request id, up to
 `id=65535` (126 bytes for the longest line):
 
 ```text
 CMD id=2 command=CAPS
-RESULT id=2 status=OK total=21 start=0 names=HELLO,CAPS,LED_SET,LED_GET,QSPI_ID,QSPI_READ,QSPI_ERASE,QSPI_WRITE next=8
+RESULT id=2 status=OK total=22 start=0 names=HELLO,CAPS,LED_SET,LED_GET,QSPI_ID,QSPI_READ,QSPI_ERASE,QSPI_WRITE next=8
 END id=2
 CMD id=3 command=CAPS start=8
-RESULT id=3 status=OK total=21 start=8 names=GPIO_CONFIG,LCD_INIT,LCD_CLOCK,LCD_TIMING,LCD_LAYER,LCD_SCAN,LCD_FILL next=15
+RESULT id=3 status=OK total=22 start=8 names=GPIO_CONFIG,LCD_INIT,LCD_CLOCK,LCD_TIMING,LCD_LAYER,LCD_SCAN,LCD_FILL next=15
 END id=3
 CMD id=4 command=CAPS start=15
-RESULT id=4 status=OK total=21 start=15 names=LCD_PIXEL,LCD_CIRCLE,LCD_LINE,LCD_TEXT,TOUCH_ID,TOUCH_READ
+RESULT id=4 status=OK total=22 start=15 names=LCD_PIXEL,LCD_CIRCLE,LCD_LINE,LCD_TEXT,TOUCH_ID,TOUCH_READ,TOUCH_DRAW
 END id=4
 ```
 
@@ -772,9 +773,9 @@ END id=9
 
 `LCD_INIT`, `LCD_CLOCK`, `LCD_TIMING`, `LCD_LAYER`, `LCD_SCAN`, `LCD_FILL`,
 `LCD_PIXEL`, `LCD_CIRCLE` (section 6.23), `LCD_LINE` (section 6.24) and
-`LCD_TEXT` (section 6.25) drive and check the 480 × 272 RK043FN48H panel of
-the board through the LTDC [N4] [I7] [I8]. The following rules apply to the
-ten commands.
+`LCD_TEXT` (section 6.25) and `TOUCH_DRAW` (section 6.26) drive and check
+the 480 × 272 RK043FN48H panel of the board through the LTDC [N4] [I7] [I8].
+The following rules apply to the eleven commands.
 
 | Item | Rule |
 |:--|:--|
@@ -1011,13 +1012,14 @@ END id=16
 
 ### 6.20 Touch commands
 
-`TOUCH_ID` and `TOUCH_READ` check the FT5336 capacitive touch controller of
-the panel [N7] [N8], on I2C3 (SCL on PH7, SDA on PH8), at the 7-bit address
-`0x38`, at 100 kHz [I7]. The following rules apply to the two commands.
+`TOUCH_ID`, `TOUCH_READ` and `TOUCH_DRAW` (section 6.26) check the FT5336
+capacitive touch controller of the panel [N7] [N8], on I2C3 (SCL on PH7, SDA
+on PH8), at the 7-bit address `0x38`, at 100 kHz [I7]. The following rules
+apply to the three commands.
 
 | Item | Rule |
 |:--|:--|
-| Prerequisite | None: the touch commands do not depend on `LCD_INIT` and never return `BUSY`. The first touch command of a session configures I2C3 [N4]. |
+| Prerequisite | None for `TOUCH_ID` and `TOUCH_READ`: they do not depend on `LCD_INIT` and never return `BUSY`. `TOUCH_DRAW` draws in the framebuffer, so it is also an LCD command and follows the prerequisite of section 6.12. The first touch command of a session that reaches the controller configures I2C3 [N4]. |
 | Start time | The reset of the FT5336 is the reset of the MCU (NRST), and the controller answers at least 200 ms after it [N7]. The firmware SHALL NOT address the controller before 300 ms after its own start. A touch command received earlier SHALL wait until then: its `RESULT` MAY come up to 300 ms after the start of the firmware, within the response timeout. |
 | Coordinates | Column `x` from 0 at the left, row `y` from 0 at the top of the 480 × 272 screen, in decimal without leading zeros, as reported by the controller, without scaling. The controller axes are swapped to screen axes (screen x is the controller Y register). |
 | Number of points | Bits 3:0 of the `TD_STATUS` register (`0x02`) [N8]. A value above 5 is not a touch: the firmware SHALL report `points=0`, as the controller driver of [N8] does. |
@@ -1183,10 +1185,68 @@ RESULT id=22 status=OK
 END id=22
 ```
 
-### 6.26 Future commands (informative)
+### 6.26 `TOUCH_DRAW`
+
+`TOUCH_DRAW` follows a finger on the screen, one step per request: it reads
+the touch controller as `TOUCH_READ` does (section 6.22) and draws at the
+first point, the way `LCD_CIRCLE` and `LCD_LINE` would. It is both a touch
+command and an LCD command: the rules of sections 6.12 and 6.20 apply.
+
+| Item | Specification |
+|:--|:--|
+| Arguments | `radius` (required): radius of the discs in pixels, unsigned decimal integer from 1 to 20, without leading zeros. `color` (required): RGB565 colour, as defined in section 6.12. |
+| Success result | `points=<n>`, then `x=<x> y=<y>` when `points` is 1 or more, as for `TOUCH_READ` (section 6.22). |
+| Error codes | `BUSY` before `LCD_INIT` (section 6.12); the controller is then not addressed. `INVALID_ARGUMENT` if an argument is missing, malformed or out of range, or if any other argument is present; the controller is then not addressed, and the framebuffer and the stored point are unchanged. `DEVICE_TIMEOUT` and `DEVICE_ERROR` as defined in section 6.20; nothing is then drawn and the stored point is cleared. `BAD_REQUEST` as defined in section 5.2.1. |
+| Timeout | 2 s. The start time rule of section 6.20 applies. |
+| Side effects | See below. The first touch command of a session that reaches the controller configures I2C3 (section 6.20). |
+
+Result fields:
+
+| Field | Value |
+|:--|:--|
+| `points` | Number of points touched, from 0 to 5, in decimal (section 6.22). |
+| `x` | Column of the first point (section 6.20). Present only when `points` is 1 or more. |
+| `y` | Row of the first point (section 6.20). Present only when `points` is 1 or more. |
+
+The firmware keeps one stored point, the end of the current stroke. There is
+no stored point at the start of the firmware, and `LCD_INIT` clears it. A
+successful `TOUCH_DRAW` then does the following:
+
+| Touch read | Stored point | Drawing | Stored point afterwards |
+|:--|:--|:--|:--|
+| `points=0` | Any | Nothing | Cleared: the stroke ends |
+| `points` 1 or more, first point (x, y) | None | The disc of section 6.23 at (x, y), of the given radius and colour | (x, y) |
+| `points` 1 or more, first point (x, y) | (xp, yp) | The stroke of section 6.24 from (xp, yp) to (x, y), of the given radius and colour | (x, y) |
+
+The radius and the colour are those of the request: a stroke may change them
+from one point to the next. A point equal to the stored point gives the
+stroke of section 6.24 from a point to itself, which is one disc. The part
+outside the framebuffer is not drawn, and the other pixels are unchanged.
+
+> **Note (informative):** One exchange per point, where the host would
+> otherwise send `TOUCH_READ` and then `LCD_CIRCLE` or `LCD_LINE`. The host
+> sends `TOUCH_DRAW` again and again to follow the finger; the drawing of a
+> whole stroke cannot fit in one request, whose timeout is 2 s.
+
+Example (informative), a touch, a move of the finger, then the release: a
+disc, a stroke, then nothing.
+
+```text
+CMD id=23 command=TOUCH_DRAW color=0x0000 radius=4
+RESULT id=23 status=OK points=1 x=120 y=80
+END id=23
+CMD id=24 command=TOUCH_DRAW color=0x0000 radius=4
+RESULT id=24 status=OK points=1 x=126 y=83
+END id=24
+CMD id=25 command=TOUCH_DRAW color=0x0000 radius=4
+RESULT id=25 status=OK points=0
+END id=25
+```
+
+### 6.27 Future commands (informative)
 
 The following example shows how a future peripheral command would use the
-same envelope. `SDRAM_TEST` is not part of protocol version 1.5 and SHALL
+same envelope. `SDRAM_TEST` is not part of protocol version 1.6 and SHALL
 NOT be implemented until it is specified according to section 6.1.
 
 ```text
