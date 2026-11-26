@@ -12,14 +12,21 @@ does not go through Catalog.check.
 A value of the text type is typed in ASCII and sent in hexadecimal, two digits
 per character: a request value can hold neither a space nor "=".
 
+A value of the color type is 0x and 1 to 4 digits (protocol.md section 6.12)
+or a colour name of tests/host/config/colors.yaml, its aliases included,
+case ignored; Catalog.check sends the name as its RGB565 value. check_value
+alone, without the catalogue, takes 0x only: the defaults of commands.yaml
+stay in hexadecimal.
+
 No Textual or pyserial import: the catalogue tests need no installation.
 
-Version: 1.1
-Date: 25/11/2026
+Version: 1.2
+Date: 26/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  25/11/2026  Add the text type: typed in ASCII, sent in hexadecimal.
+  1.2  26/11/2026  Colour names of colors.yaml for the color type, sent in hexadecimal.
 """
 
 import enum
@@ -32,6 +39,7 @@ import yaml
 _REPO = Path(__file__).resolve().parents[4]
 DEFAULT_CATALOGUE = _REPO / "tests" / "host" / "config" / "commands.yaml"
 DEFAULT_HEADER = _REPO / "tests" / "firmware" / "hil_bench" / "inc" / "hil_protocol.h"
+DEFAULT_COLORS = _REPO / "tests" / "host" / "config" / "colors.yaml"
 
 SCHEMA_VERSION = 1
 NAME_MAX_LEN = 32  # HIL_CMD_NAME_MAX_LEN in hil_protocol.h
@@ -60,6 +68,7 @@ _HEX = re.compile(r"0x([0-9A-Fa-f]+)")  # Lowercase prefix, either digit case
 _HEXDATA = re.compile(r"[0-9A-Fa-f]+")
 _PRINTABLE = re.compile(r"[ -~]*")  # ASCII 0x20 to 0x7E
 _COLOR = re.compile(r"0x[0-9A-Fa-f]{1,4}")  # protocol.md section 6.12
+_COLOR_RULE = "0x followed by 1 to 4 hexadecimal digits"
 _LETTER = re.compile(r"[A-Z]")
 _HEADER_NAME = re.compile(r'^\s*#\s*define\s+HIL_CMD_\w+\s+"([^"]*)"', re.MULTILINE)
 
@@ -112,6 +121,15 @@ class Command:
     def needs_confirmation(self) -> bool:
         """Destructive or rebooting commands ask before sending."""
         return self.effect is not None
+
+
+@dataclass(frozen=True)
+class Color:
+    """One colour of colors.yaml: its name, its aliases and its RGB565 value as 0x and 4 digits."""
+
+    name: str
+    aliases: tuple
+    value: str
 
 
 @dataclass(frozen=True)
@@ -188,7 +206,7 @@ def check_value(arg: Arg, text: str) -> str:
         return text
     if arg.type == "color":
         if not _COLOR.fullmatch(text):
-            raise ArgumentError(arg.name, "RGB565 colour: 0x followed by 1 to 4 hexadecimal digits")
+            raise ArgumentError(arg.name, f"RGB565 colour: {_COLOR_RULE}")
         return text
     raise ArgumentError(arg.name, f"unknown type {arg.type}")
 
@@ -201,8 +219,17 @@ def _check_range(arg: Arg, value: int, low: str, high: str) -> None:
 class Catalog:
     """The checked catalogue, in file order."""
 
-    def __init__(self, commands: dict):
+    def __init__(self, commands: dict, colors: tuple = ()):
         self.commands = commands
+        self.colors = colors  # Color entries of colors.yaml, in file order
+
+    def color_value(self, text: str) -> str | None:
+        """RGB565 value of a colour name or alias, case ignored; None for any other text."""
+        wanted = text.lower()
+        for color in self.colors:
+            if wanted in (color.name.lower(), *(alias.lower() for alias in color.aliases)):
+                return color.value
+        return None
 
     def names(self) -> list:
         return list(self.commands)
@@ -240,12 +267,16 @@ class Catalog:
                 if arg.required:
                     raise ArgumentError(arg.name, "required")
                 continue
+            if arg.type == "color":
+                text = self.color_value(text) or text
+                if not _COLOR.fullmatch(text):
+                    raise ArgumentError(arg.name, f"RGB565 colour: {_COLOR_RULE}, or a colour name of colors.yaml")
             result[arg.name] = check_value(arg, text)
         return result
 
 
-def load(path: Path | str | None = None) -> Catalog:
-    """Read and check the catalogue; raises CatalogError naming the faulty field."""
+def load(path: Path | str | None = None, colors: Path | str | None = None) -> Catalog:
+    """Read and check the catalogue and colors.yaml; raises CatalogError naming the faulty field."""
     path = Path(path) if path else DEFAULT_CATALOGUE
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -267,7 +298,40 @@ def load(path: Path | str | None = None) -> Catalog:
     for command in commands.values():
         if command.requires is not None and command.requires not in commands:
             raise CatalogError(f"{command.name}.requires: {command.requires} is not in the catalogue")
-    return Catalog(commands)
+    return Catalog(commands, _colors(Path(colors) if colors else DEFAULT_COLORS))
+
+
+def _colors(path: Path) -> tuple:
+    """Color entries of colors.yaml, in file order; raises CatalogError naming the file and the entry."""
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as error:
+        raise CatalogError(f"{path}: {error}") from error
+    if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
+        raise CatalogError(f"{path}: schema_version must be {SCHEMA_VERSION}")
+    mapping = data.get("colors")
+    if not isinstance(mapping, dict) or not mapping:
+        raise CatalogError(f"{path}: colors must be a non-empty mapping")
+    colors, seen = [], set()
+    for name, entry in mapping.items():
+        where = f"{path.name}: {name}"
+        if not isinstance(entry, dict) or set(entry) != {"rgb565", "aliases"}:
+            raise CatalogError(f"{where}: must be {{rgb565, aliases}}")
+        value, aliases = entry["rgb565"], entry["aliases"]
+        if not isinstance(value, str) or not _COLOR.fullmatch(value):  # An unquoted 0xF800 is a number
+            raise CatalogError(f"{where}.rgb565: must be a quoted {_COLOR_RULE}")
+        if not isinstance(aliases, list):
+            raise CatalogError(f"{where}.aliases: must be a list")
+        for text in [name, *aliases]:
+            if not isinstance(text, str) or not text:
+                raise CatalogError(f"{where}: the name and its aliases must be texts")
+            if _COLOR.fullmatch(text):
+                raise CatalogError(f"{where}: {text} looks like an RGB565 value")
+            if text.lower() in seen:
+                raise CatalogError(f"{where}: {text} is defined twice")
+            seen.add(text.lower())
+        colors.append(Color(name, tuple(aliases), f"0x{int(value, 16):04X}"))
+    return tuple(colors)
 
 
 def firmware_names(header: Path | str | None = None) -> list:
