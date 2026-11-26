@@ -5,7 +5,7 @@
 \brief      HIL firmware-to-host protocol specification.
 
 \author     Z. BEN-AKKA
-\version    1.15
+\version    1.16
 \date       26/11/2026
 
 \details
@@ -33,6 +33,7 @@
 | 1.13    | 20/11/2026 | Z. BEN-AKKA | Specify LCD_LINE (section 6.24); protocol 1.4. |
 | 1.14    | 25/11/2026 | Z. BEN-AKKA | Specify LCD_TEXT (section 6.25); protocol 1.5. |
 | 1.15    | 26/11/2026 | Z. BEN-AKKA | Specify TOUCH_DRAW (section 6.26); protocol 1.6. |
+| 1.16    | 26/11/2026 | Z. BEN-AKKA | TOUCH_DRAW is a drawing mode, started and stopped (section 6.26); protocol 1.6. |
 ****************************
 -->
 
@@ -1187,60 +1188,67 @@ END id=22
 
 ### 6.26 `TOUCH_DRAW`
 
-`TOUCH_DRAW` follows a finger on the screen, one step per request: it reads
-the touch controller as `TOUCH_READ` does (section 6.22) and draws at the
-first point, the way `LCD_CIRCLE` and `LCD_LINE` would. It is both a touch
+`TOUCH_DRAW` starts or stops a drawing mode. While the mode runs, the
+firmware follows a finger on the screen by itself, as the 10-touch-paint
+application does, and keeps answering the other requests. It is both a touch
 command and an LCD command: the rules of sections 6.12 and 6.20 apply.
 
 | Item | Specification |
 |:--|:--|
-| Arguments | `radius` (required): radius of the discs in pixels, unsigned decimal integer from 1 to 20, without leading zeros. `color` (required): RGB565 colour, as defined in section 6.12. |
-| Success result | `points=<n>`, then `x=<x> y=<y>` when `points` is 1 or more, as for `TOUCH_READ` (section 6.22). |
-| Error codes | `BUSY` before `LCD_INIT` (section 6.12); the controller is then not addressed. `INVALID_ARGUMENT` if an argument is missing, malformed or out of range, or if any other argument is present; the controller is then not addressed, and the framebuffer and the stored point are unchanged. `DEVICE_TIMEOUT` and `DEVICE_ERROR` as defined in section 6.20; nothing is then drawn and the stored point is cleared. `BAD_REQUEST` as defined in section 5.2.1. |
-| Timeout | 2 s. The start time rule of section 6.20 applies. |
+| Arguments | `state` (required): `on` or `off`. With `on`: `radius` (required), radius of the discs in pixels, unsigned decimal integer from 1 to 20, without leading zeros; `color` (required), RGB565 colour, as defined in section 6.12. With `off`: no other argument. |
+| Success result | `on`: no result field. `off`: `points=<n> strokes=<n> errors=<n>`. |
+| Error codes | `BUSY` before `LCD_INIT` (section 6.12); the controller is then not addressed. `INVALID_ARGUMENT` if an argument is missing, malformed or out of range, or if any other argument is present; the mode, the stored point and the framebuffer are then unchanged. `DEVICE_TIMEOUT` if `on` cannot configure I2C3 (section 6.20); the mode then stays stopped. `BAD_REQUEST` as defined in section 5.2.1. |
+| Timeout | 2 s. The start time rule of section 6.20 applies to `on`. |
 | Side effects | See below. The first touch command of a session that reaches the controller configures I2C3 (section 6.20). |
 
-Result fields:
+Result fields of `off`, counted since the `on` that started the mode, all 0
+if the mode was stopped:
 
 | Field | Value |
 |:--|:--|
-| `points` | Number of points touched, from 0 to 5, in decimal (section 6.22). |
-| `x` | Column of the first point (section 6.20). Present only when `points` is 1 or more. |
-| `y` | Row of the first point (section 6.20). Present only when `points` is 1 or more. |
+| `points` | Controller reads with 1 point or more, in decimal. Each of them was drawn. |
+| `strokes` | Strokes started, in decimal: discs drawn without a stored point. |
+| `errors` | Controller reads that failed with `DEVICE_TIMEOUT` or `DEVICE_ERROR` (section 6.20), in decimal. |
 
-The firmware keeps one stored point, the end of the current stroke. There is
-no stored point at the start of the firmware, and `LCD_INIT` clears it. A
-successful `TOUCH_DRAW` then does the following:
+`on` starts the mode if it is stopped: the stored point is cleared and the
+three counters are set to 0. If the mode already runs, `on` only changes the
+radius and the colour: the stroke and the counters go on. `off` stops the
+mode and clears the stored point; the framebuffer keeps the drawing.
+
+While the mode runs and no request is being processed, the firmware reads
+the controller as `TOUCH_READ` does (section 6.22), at most once every
+10 ms, and draws at the first point. It keeps one stored point, the end of
+the current stroke:
 
 | Touch read | Stored point | Drawing | Stored point afterwards |
 |:--|:--|:--|:--|
 | `points=0` | Any | Nothing | Cleared: the stroke ends |
-| `points` 1 or more, first point (x, y) | None | The disc of section 6.23 at (x, y), of the given radius and colour | (x, y) |
-| `points` 1 or more, first point (x, y) | (xp, yp) | The stroke of section 6.24 from (xp, yp) to (x, y), of the given radius and colour | (x, y) |
+| `points` 1 or more, first point (x, y) | None | The disc of section 6.23 at (x, y), of the mode's radius and colour | (x, y) |
+| `points` 1 or more, first point (x, y) | (xp, yp) | The stroke of section 6.24 from (xp, yp) to (x, y), of the mode's radius and colour | (x, y) |
+| `DEVICE_TIMEOUT` or `DEVICE_ERROR` | Any | Nothing | Cleared; `errors` grows by 1 and the mode goes on |
 
-The radius and the colour are those of the request: a stroke may change them
-from one point to the next. A point equal to the stored point gives the
-stroke of section 6.24 from a point to itself, which is one disc. The part
-outside the framebuffer is not drawn, and the other pixels are unchanged.
+A point equal to the stored point gives the stroke of section 6.24 from a
+point to itself, which is one disc. The part outside the framebuffer is not
+drawn, and the other pixels are unchanged. `LCD_INIT` clears the stored
+point; the mode goes on. The mode stops only with `off` or a reset of the
+board.
 
-> **Note (informative):** One exchange per point, where the host would
-> otherwise send `TOUCH_READ` and then `LCD_CIRCLE` or `LCD_LINE`. The host
-> sends `TOUCH_DRAW` again and again to follow the finger; the drawing of a
-> whole stroke cannot fit in one request, whose timeout is 2 s.
+> **Note (informative):** While the mode runs, every touch changes the
+> framebuffer. A test that checks pixels, or that expects `points=0` from
+> `TOUCH_READ`, needs the mode stopped or nobody touching the screen; the
+> host sends `off` at the end of a drawing. `TOUCH_READ` stays available
+> during the mode, for example to record the points that are drawn. The
+> longest request is 63 bytes long, the longest response 80 bytes.
 
-Example (informative), a touch, a move of the finger, then the release: a
-disc, a stroke, then nothing.
+Example (informative), a drawing of three strokes:
 
 ```text
-CMD id=23 command=TOUCH_DRAW color=0x0000 radius=4
-RESULT id=23 status=OK points=1 x=120 y=80
+CMD id=23 command=TOUCH_DRAW state=on radius=4 color=0x0000
+RESULT id=23 status=OK
 END id=23
-CMD id=24 command=TOUCH_DRAW color=0x0000 radius=4
-RESULT id=24 status=OK points=1 x=126 y=83
+CMD id=24 command=TOUCH_DRAW state=off
+RESULT id=24 status=OK points=212 strokes=3 errors=0
 END id=24
-CMD id=25 command=TOUCH_DRAW color=0x0000 radius=4
-RESULT id=25 status=OK points=0
-END id=25
 ```
 
 ### 6.27 Future commands (informative)
@@ -1367,6 +1375,10 @@ peripheral flag or waiting for an external device, SHALL be bounded by an
 internal time limit. This limit SHALL be short enough that the firmware can
 send `status=ERR code=DEVICE_TIMEOUT` and `END` before the response timeout
 expires.
+
+An activity of the firmware between two requests, such as the `TOUCH_DRAW`
+mode (section 6.26), SHALL NOT lose a received byte, and SHALL NOT delay the
+`END` of a request beyond its response timeout.
 
 ### 8.3 Recovery
 
