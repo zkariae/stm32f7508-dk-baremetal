@@ -5,7 +5,7 @@
 \brief      Minimal HIL protocol constants for the bench firmware.
 
 \author     Z. BEN-AKKA
-\version    1.11
+\version    1.12
 \date       26/11/2026
 
 \details
@@ -28,6 +28,7 @@
 | 1.9     | 25/11/2026 | Z. BEN-AKKA | Protocol 1.5: LCD_TEXT keys, font names and data limit; fw 1.5.0. |
 | 1.10    | 25/11/2026 | Z. BEN-AKKA | Protocol 1.5: LCD_TEXT command name. |
 | 1.11    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW limits; fw 1.6.0. |
+| 1.12    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW states, counter keys and poll period. |
 ****************************
 */
 
@@ -171,6 +172,13 @@
 /** No touch access before this time after start, in milliseconds: the
  *  FT5336 reset is NRST and the controller needs 200 ms (section 6.20). */
 #define HIL_TOUCH_START_MS 300u
+#define HIL_KEY_STROKES    "strokes"
+#define HIL_KEY_ERRORS     "errors"
+#define HIL_TOUCH_DRAW_ON  "on"
+#define HIL_TOUCH_DRAW_OFF "off"
+/** Shortest time between two controller reads of the TOUCH_DRAW mode, in
+ *  milliseconds, as in 10-touch-paint (section 6.26). */
+#define HIL_TOUCH_DRAW_POLL_MS 10u
 
 #define HIL_STATUS_OK   "OK"
 #define HIL_STATUS_ERR  "ERR"
