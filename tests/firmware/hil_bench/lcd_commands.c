@@ -5,7 +5,7 @@
 \brief      GPIO_CONFIG and LCD commands of the HIL protocol firmware.
 
 \author     Z. BEN-AKKA
-\version    1.4
+\version    1.5
 \date       26/11/2026
 
 \details
@@ -26,7 +26,8 @@
   - LCD_TEXT checks every argument, then draws the characters with
     TextString(), which clips them to the framebuffer.
   - LCD_LINE and TOUCH_DRAW share DrawStroke(). The stored point of
-    TOUCH_DRAW (section 6.26) is cleared by a successful LCD_INIT.
+    TOUCH_DRAW (section 6.26) is cleared by a successful LCD_INIT;
+    LcdStrokeStored() lets the touch handler count the strokes.
   The framebuffer is the only object of the .framebuffer section, so it
   starts at 0x20010000, the first SRAM address (section 6.12).
 
@@ -38,6 +39,7 @@
 | 1.2     | 20/11/2026 | Z. BEN-AKKA | Add LCD_LINE. |
 | 1.3     | 25/11/2026 | Z. BEN-AKKA | Add LCD_TEXT. |
 | 1.4     | 26/11/2026 | Z. BEN-AKKA | Stroke functions of TOUCH_DRAW, shared with LCD_LINE. |
+| 1.5     | 26/11/2026 | Z. BEN-AKKA | LcdStrokeStored for the TOUCH_DRAW counters. |
 ****************************
 */
 
@@ -412,6 +414,11 @@ void LcdStrokeTo(uint32_t x, uint32_t y, uint32_t radius, uint16_t color)
 void LcdStrokeEnd(void)
 {
   stroke_stored = 0u;
+}
+
+int LcdStrokeStored(void)
+{
+  return stroke_stored;
 }
 
 /*!
