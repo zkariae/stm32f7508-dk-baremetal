@@ -5,8 +5,8 @@
 \brief      Entry point of the HIL protocol firmware.
 
 \author     Z. BEN-AKKA
-\version    1.4
-\date       29/10/2026
+\version    1.5
+\date       26/11/2026
 
 \details
   Firmware of the hil-bench image, which implements tests/protocol.md.
@@ -17,7 +17,9 @@
   READY banner (section 4.1). Bytes received
   before the end of the banner are discarded. The main loop then reads the
   UART receive events, assembles lines (line.c) and answers each request
-  (dispatch.c). Only protocol records are sent on the link (section 2.3).
+  (dispatch.c). While no byte is received, the main loop runs one step of
+  the TOUCH_DRAW mode (touch_commands.c, section 6.26), at most once every
+  10 ms. Only protocol records are sent on the link (section 2.3).
   UART driver diagnostics live in the separate uart-diag image
   (tests/firmware/uart_diag/).
 
@@ -29,6 +31,7 @@
 | 1.2     | 27/10/2026 | Z. BEN-AKKA | Turn LD1 off before the readiness banner. |
 | 1.3     | 28/10/2026 | Z. BEN-AKKA | Start SysTick and reset the QSPI flash before the banner. |
 | 1.4     | 29/10/2026 | Z. BEN-AKKA | Run the core at 216 MHz from the HSE before the banner. |
+| 1.5     | 26/11/2026 | Z. BEN-AKKA | Run the TOUCH_DRAW mode while no byte is received. |
 ****************************
 */
 
@@ -41,6 +44,7 @@
 #include "qspi/qspi.h"
 #include "rcc/rcc.h"
 #include "reset_cause.h"
+#include "touch_commands.h" // TouchDrawPoll
 
 static LineAssembler line; ///< Zero-initialized: no line in progress.
 
@@ -93,6 +97,7 @@ int main(void)
     UartRxEvent event;
 
     if (!UartRxGet(&BOARD_UART_VCP, &event)) {
+      TouchDrawPoll(); // Returns at once while the mode is stopped (section 6.26)
       continue;
     }
     switch (LinePush(&line, event)) {
