@@ -5,11 +5,11 @@
 \brief      GPIO_CONFIG and LCD commands of the HIL protocol firmware.
 
 \author     Z. BEN-AKKA
-\version    1.3
-\date       25/11/2026
+\version    1.4
+\date       26/11/2026
 
 \details
-  Implements protocol.md sections 6.11 to 6.19 and 6.23 to 6.25.
+  Implements protocol.md sections 6.11 to 6.19 and 6.23 to 6.26.
   - GPIO_CONFIG reads MODER, AFR and IDR of one pin, after enabling the
     clock of its port; it works without LCD_INIT.
   - LCD_INIT runs the steps of section 6.13 in order. Until it succeeds the
@@ -25,6 +25,8 @@
     application; 32-bit divisions only, rounded toward zero.
   - LCD_TEXT checks every argument, then draws the characters with
     TextString(), which clips them to the framebuffer.
+  - LCD_LINE and TOUCH_DRAW share DrawStroke(). The stored point of
+    TOUCH_DRAW (section 6.26) is cleared by a successful LCD_INIT.
   The framebuffer is the only object of the .framebuffer section, so it
   starts at 0x20010000, the first SRAM address (section 6.12).
 
@@ -35,6 +37,7 @@
 | 1.1     | 20/11/2026 | Z. BEN-AKKA | Add LCD_CIRCLE. |
 | 1.2     | 20/11/2026 | Z. BEN-AKKA | Add LCD_LINE. |
 | 1.3     | 25/11/2026 | Z. BEN-AKKA | Add LCD_TEXT. |
+| 1.4     | 26/11/2026 | Z. BEN-AKKA | Stroke functions of TOUCH_DRAW, shared with LCD_LINE. |
 ****************************
 */
 
@@ -77,6 +80,10 @@ static volatile uint16_t fb_pixels[LCD_WIDTH * LCD_HEIGHT]
 static const Framebuffer screen = {fb_pixels, LCD_WIDTH, LCD_HEIGHT};
 
 static uint8_t lcd_ready; ///< LCD_INIT has succeeded in this session.
+
+static uint8_t stroke_stored; ///< TOUCH_DRAW has a stored point (section 6.26).
+static uint16_t stroke_x;     ///< Stored point, valid when stroke_stored is 1.
+static uint16_t stroke_y;
 
 /// GPIO_CONFIG mode names, indexed by the 2 MODER bits of the pin.
 static const char *const gpio_modes[] = {
@@ -157,6 +164,7 @@ const char *LcdInitCmd(const CommandArg *args, uint32_t count, Record *result)
   // Panel and backlight last: the undriven panel is white, it must get the frame at once
   BoardLcdPowerOn();
   lcd_ready = 1u;
+  stroke_stored = 0u; // A new frame: the next TOUCH_DRAW starts a stroke (section 6.26)
   return NULL;
 }
 
@@ -333,6 +341,26 @@ static int32_t Abs32(int32_t v)
   return (v < 0) ? -v : v;
 }
 
+/*!
+\brief  Discs from (x0, y0) to (x1, y1) at most 2 pixels apart on each axis (section 6.24).
+*/
+static void DrawStroke(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1, uint32_t radius,
+                       uint16_t color)
+{
+  const int32_t sx = (int32_t)x0;
+  const int32_t sy = (int32_t)y0;
+  const int32_t dx = (int32_t)x1 - sx;
+  const int32_t dy = (int32_t)y1 - sy;
+  const int32_t len = (Abs32(dx) > Abs32(dy)) ? Abs32(dx) : Abs32(dy);
+  const int32_t steps = len / HIL_LCD_LINE_STEP;
+
+  FbCircle(&screen, sx, sy, (int32_t)radius, color);
+  for (int32_t i = 1; i <= steps; ++i) {
+    FbCircle(&screen, sx + dx * i / steps, sy + dy * i / steps, (int32_t)radius, color);
+  }
+  FbCircle(&screen, (int32_t)x1, (int32_t)y1, (int32_t)radius, color);
+}
+
 const char *LcdLineCmd(const CommandArg *args, uint32_t count, Record *result)
 {
   const char *x0_text = CommandFindArg(args, count, HIL_KEY_X0);
@@ -360,19 +388,30 @@ const char *LcdLineCmd(const CommandArg *args, uint32_t count, Record *result)
       RecordStrLen(color_text) > COLOR_TEXT_MAX || !RecordParseHex32(color_text, &color)) {
     return HIL_ERR_INVALID_ARGUMENT; // Before any pixel is written (section 6.24)
   }
-  const int32_t sx = (int32_t)x0;
-  const int32_t sy = (int32_t)y0;
-  const int32_t dx = (int32_t)x1 - sx;
-  const int32_t dy = (int32_t)y1 - sy;
-  const int32_t len = (Abs32(dx) > Abs32(dy)) ? Abs32(dx) : Abs32(dy);
-  const int32_t steps = len / HIL_LCD_LINE_STEP;
-
-  FbCircle(&screen, sx, sy, (int32_t)radius, (uint16_t)color);
-  for (int32_t i = 1; i <= steps; ++i) {
-    FbCircle(&screen, sx + dx * i / steps, sy + dy * i / steps, (int32_t)radius, (uint16_t)color);
-  }
-  FbCircle(&screen, (int32_t)x1, (int32_t)y1, (int32_t)radius, (uint16_t)color);
+  DrawStroke(x0, y0, x1, y1, radius, (uint16_t)color);
   return NULL;
+}
+
+int LcdIsReady(void)
+{
+  return lcd_ready;
+}
+
+void LcdStrokeTo(uint32_t x, uint32_t y, uint32_t radius, uint16_t color)
+{
+  if (stroke_stored) {
+    DrawStroke(stroke_x, stroke_y, x, y, radius, color); // A point equal to it gives one disc
+  } else {
+    FbCircle(&screen, (int32_t)x, (int32_t)y, (int32_t)radius, color);
+  }
+  stroke_x = (uint16_t)x;
+  stroke_y = (uint16_t)y;
+  stroke_stored = 1u;
+}
+
+void LcdStrokeEnd(void)
+{
+  stroke_stored = 0u;
 }
 
 /*!
