@@ -5,7 +5,7 @@
 \brief      TOUCH_ID, TOUCH_READ and TOUCH_DRAW commands of the HIL protocol firmware.
 
 \author     Z. BEN-AKKA
-\version    1.2
+\version    1.3
 \date       26/11/2026
 
 \details
@@ -16,9 +16,14 @@
     configures I2C3. TOUCH_ID and TOUCH_READ do not depend on LCD_INIT;
     TOUCH_DRAW is also an LCD command and returns BUSY before it.
   - TOUCH_DRAW checks BUSY, then every argument, before any wait or bus
-    access. It then reads the first point as TOUCH_READ does and draws it
-    with the stroke functions of lcd_commands.c: a disc, or a stroke from
-    the stored point. points=0 and a touch error end the stroke.
+    access. state=on configures I2C3, then starts the mode (stored point
+    cleared, counters at 0) or, if it runs, only changes its radius and
+    colour. state=off reports the counters, then stops the mode.
+  - TouchDrawPoll(), called by main.c between two requests, reads the first
+    point as TOUCH_READ does, at most once every HIL_TOUCH_DRAW_POLL_MS, and
+    draws it with the stroke functions of lcd_commands.c: a disc, or a
+    stroke from the stored point. points=0 and a touch error end the stroke;
+    an error is counted and the mode goes on.
   - Driver results map to the protocol codes: TIMEOUT (no acknowledge, or a
     wait past its limit) gives DEVICE_TIMEOUT; FAILURE (bus error, lost
     arbitration) gives DEVICE_ERROR. A count above 5 points is no touch
@@ -30,6 +35,7 @@
 | 1.0     | 19/11/2026 | Z. BEN-AKKA | Initial version. |
 | 1.1     | 20/11/2026 | Z. BEN-AKKA | Drop the touch count from the DEVICE_ERROR causes. |
 | 1.2     | 26/11/2026 | Z. BEN-AKKA | Add TOUCH_DRAW. |
+| 1.3     | 26/11/2026 | Z. BEN-AKKA | TOUCH_DRAW is a drawing mode: on and off, TouchDrawPoll. |
 ****************************
 */
 
@@ -41,13 +47,21 @@
 #include "defines.h"
 #include "delay/delay.h"
 #include "hil_protocol.h"
-#include "lcd_commands.h" // LcdIsReady, LcdStrokeTo, LcdStrokeEnd
+#include "lcd_commands.h" // LcdIsReady, LcdStrokeTo, LcdStrokeEnd, LcdStrokeStored
 #include "touch/touch.h"
 
 #define CHIP_ID_TEXT_LEN 4u ///< "0x" and two digits (section 6.21).
 #define COLOR_TEXT_MAX   6u ///< "0x" and at most 4 digits (section 6.12).
 
 static uint8_t touch_ready; ///< I2C3 configured in this session.
+
+static uint8_t draw_on;       ///< The TOUCH_DRAW mode runs (section 6.26).
+static uint32_t draw_radius;  ///< Radius and colour of the mode.
+static uint16_t draw_color;
+static uint32_t draw_last_ms; ///< SysTickMs() of the last controller read of the mode.
+static uint32_t draw_points;  ///< Counters of the off result, since the on that started the mode.
+static uint32_t draw_strokes;
+static uint32_t draw_errors;
 
 /*!
 \brief  Protocol code of a failed touch driver call (section 6.20).
@@ -136,41 +150,97 @@ const char *TouchReadCmd(const CommandArg *args, uint32_t count, Record *result)
   return NULL;
 }
 
-const char *TouchDrawCmd(const CommandArg *args, uint32_t count, Record *result)
+/*!
+\brief  TOUCH_DRAW state=on: check radius and color, configure I2C3, start or update the mode.
+*/
+static const char *DrawOn(const CommandArg *args, uint32_t count)
 {
   const char *radius_text = CommandFindArg(args, count, HIL_KEY_RADIUS);
   const char *color_text = CommandFindArg(args, count, HIL_KEY_COLOR);
   uint32_t radius;
   uint32_t color;
-  uint32_t points;
-  TouchPoint p1;
   const char *code;
-  int rc;
+
+  if (count != 3u || radius_text == NULL || color_text == NULL ||
+      !RecordParseDec(radius_text, HIL_LCD_LINE_RADIUS_MAX, &radius) || radius < HIL_LCD_RADIUS_MIN ||
+      RecordStrLen(color_text) > COLOR_TEXT_MAX || !RecordParseHex32(color_text, &color)) {
+    return HIL_ERR_INVALID_ARGUMENT; // Mode, stored point and framebuffer unchanged
+  }
+  code = TouchStart();
+  if (code != NULL) {
+    return code; // The mode stays as it was: stopped, since I2C3 is configured once it runs
+  }
+  if (!draw_on) {
+    LcdStrokeEnd();
+    draw_points = 0u;
+    draw_strokes = 0u;
+    draw_errors = 0u;
+    draw_last_ms = SysTickMs();
+    draw_on = 1u;
+  }
+  draw_radius = radius; // A running mode only changes its radius and colour
+  draw_color = (uint16_t)color;
+  return NULL;
+}
+
+/*!
+\brief  TOUCH_DRAW state=off: the counters, then stop; zeros if the mode was stopped.
+*/
+static void DrawOff(Record *result)
+{
+  RecordAddDec(result, HIL_KEY_POINTS, draw_points);
+  RecordAddDec(result, HIL_KEY_STROKES, draw_strokes);
+  RecordAddDec(result, HIL_KEY_ERRORS, draw_errors);
+  draw_on = 0u;
+  draw_points = 0u;
+  draw_strokes = 0u;
+  draw_errors = 0u;
+  LcdStrokeEnd();
+}
+
+const char *TouchDrawCmd(const CommandArg *args, uint32_t count, Record *result)
+{
+  const char *state = CommandFindArg(args, count, HIL_KEY_STATE);
 
   if (!LcdIsReady()) {
     return HIL_ERR_BUSY; // Before any wait or bus access (section 6.26)
   }
-  if (count != 2u || radius_text == NULL || color_text == NULL ||
-      !RecordParseDec(radius_text, HIL_LCD_LINE_RADIUS_MAX, &radius) || radius < HIL_LCD_RADIUS_MIN ||
-      RecordStrLen(color_text) > COLOR_TEXT_MAX || !RecordParseHex32(color_text, &color)) {
-    return HIL_ERR_INVALID_ARGUMENT; // Stored point and framebuffer unchanged
+  if (state != NULL && RecordStrEq(state, HIL_TOUCH_DRAW_ON)) {
+    return DrawOn(args, count);
   }
-  code = TouchStart();
-  if (code == NULL) {
-    rc = TouchRead(&BOARD_I2C_TOUCH, FT5336_ADDR, &points, &p1);
-    code = (rc == SUCCESS) ? NULL : TouchError(rc);
-  }
-  if (code != NULL) {
-    LcdStrokeEnd(); // A touch error ends the stroke; nothing is drawn
-    return code;
-  }
-  RecordAddDec(result, HIL_KEY_POINTS, points);
-  if (points == 0u) {
-    LcdStrokeEnd();
+  if (state != NULL && RecordStrEq(state, HIL_TOUCH_DRAW_OFF) && count == 1u) {
+    DrawOff(result);
     return NULL;
   }
-  LcdStrokeTo(p1.x, p1.y, radius, (uint16_t)color);
-  RecordAddDec(result, HIL_KEY_X, p1.x);
-  RecordAddDec(result, HIL_KEY_Y, p1.y);
-  return NULL;
+  return HIL_ERR_INVALID_ARGUMENT;
+}
+
+void TouchDrawPoll(void)
+{
+  uint32_t points;
+  TouchPoint p1;
+  uint32_t now;
+
+  if (!draw_on) {
+    return;
+  }
+  now = SysTickMs();
+  if (now - draw_last_ms < HIL_TOUCH_DRAW_POLL_MS) {
+    return; // Unsigned difference: right across the wrap of the tick
+  }
+  draw_last_ms = now;
+  if (TouchRead(&BOARD_I2C_TOUCH, FT5336_ADDR, &points, &p1) != SUCCESS) {
+    LcdStrokeEnd();
+    ++draw_errors;
+    return;
+  }
+  if (points == 0u) {
+    LcdStrokeEnd();
+    return;
+  }
+  ++draw_points;
+  if (!LcdStrokeStored()) {
+    ++draw_strokes; // This read starts a stroke: a disc
+  }
+  LcdStrokeTo(p1.x, p1.y, draw_radius, draw_color);
 }
