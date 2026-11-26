@@ -5,12 +5,14 @@
 \brief      GPIO_CONFIG and LCD commands of the HIL protocol firmware.
 
 \author     Z. BEN-AKKA
-\version    1.3
-\date       25/11/2026
+\version    1.4
+\date       26/11/2026
 
 \details
-  Implements protocol.md sections 6.11 to 6.19 and 6.23 to 6.25. The handlers have
-  the CommandRun signature of commands.h and are listed in its table.
+  Implements protocol.md sections 6.11 to 6.19 and 6.23 to 6.26. The handlers have
+  the CommandRun signature of commands.h and are listed in its table. The stroke
+  functions serve TOUCH_DRAW, whose handler is in touch_commands.c: the stored
+  point stays next to the framebuffer, so LCD_INIT clears it.
 
 \section lcd_commands_h_version_history Version history
 | Version | Date       | Author      | Description      |
@@ -19,6 +21,7 @@
 | 1.1     | 20/11/2026 | Z. BEN-AKKA | Declare LcdCircleCmd. |
 | 1.2     | 20/11/2026 | Z. BEN-AKKA | Declare LcdLineCmd. |
 | 1.3     | 25/11/2026 | Z. BEN-AKKA | Declare LcdTextCmd. |
+| 1.4     | 26/11/2026 | Z. BEN-AKKA | Declare the stroke functions of TOUCH_DRAW. |
 ****************************
 */
 
@@ -61,5 +64,15 @@ const char *LcdLineCmd(const CommandArg *args, uint32_t count, Record *result);
 
 /// LCD_TEXT: draw characters side by side on one line (section 6.25).
 const char *LcdTextCmd(const CommandArg *args, uint32_t count, Record *result);
+
+/// 1 once LCD_INIT has succeeded in this session (section 6.12).
+int LcdIsReady(void);
+
+/// TOUCH_DRAW at (x, y): the disc of section 6.23 if no point is stored, else the
+/// stroke of section 6.24 from the stored point; (x, y) is then stored (section 6.26).
+void LcdStrokeTo(uint32_t x, uint32_t y, uint32_t radius, uint16_t color);
+
+/// TOUCH_DRAW without a point, or a touch error: clear the stored point (section 6.26).
+void LcdStrokeEnd(void);
 
 #endif /* LCD_COMMANDS_H */
