@@ -5,7 +5,7 @@
 \brief      GPIO_CONFIG and LCD commands of the HIL protocol firmware.
 
 \author     Z. BEN-AKKA
-\version    1.4
+\version    1.5
 \date       26/11/2026
 
 \details
@@ -22,6 +22,7 @@
 | 1.2     | 20/11/2026 | Z. BEN-AKKA | Declare LcdLineCmd. |
 | 1.3     | 25/11/2026 | Z. BEN-AKKA | Declare LcdTextCmd. |
 | 1.4     | 26/11/2026 | Z. BEN-AKKA | Declare the stroke functions of TOUCH_DRAW. |
+| 1.5     | 26/11/2026 | Z. BEN-AKKA | Declare LcdStrokeStored for the TOUCH_DRAW counters. |
 ****************************
 */
 
@@ -74,5 +75,8 @@ void LcdStrokeTo(uint32_t x, uint32_t y, uint32_t radius, uint16_t color);
 
 /// TOUCH_DRAW without a point, or a touch error: clear the stored point (section 6.26).
 void LcdStrokeEnd(void);
+
+/// 1 if TOUCH_DRAW has a stored point: the next LcdStrokeTo draws a stroke, not a disc (section 6.26).
+int LcdStrokeStored(void);
 
 #endif /* LCD_COMMANDS_H */
