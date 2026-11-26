@@ -5,13 +5,13 @@
 \brief      Command table of the HIL protocol firmware: HELLO, CAPS, LED, QSPI, GPIO, LCD and touch commands.
 
 \author     Z. BEN-AKKA
-\version    1.7
-\date       25/11/2026
+\version    1.8
+\date       26/11/2026
 
 \details
   Implements protocol.md sections 6.2 to 6.10; GPIO_CONFIG and the LCD
-  commands (sections 6.11 to 6.19 and 6.23 to 6.25) are in lcd_commands.c, TOUCH_ID and
-  TOUCH_READ (sections 6.20 to 6.22) in touch_commands.c.
+  commands (sections 6.11 to 6.19 and 6.23 to 6.25) are in lcd_commands.c, TOUCH_ID,
+  TOUCH_READ and TOUCH_DRAW (sections 6.20 to 6.22 and 6.26) in touch_commands.c.
   - HELLO takes no argument and returns name, proto, fw and build, the
     values of the readiness banner.
   - CAPS returns the table names from start (default 0), as many as fit in
@@ -37,6 +37,7 @@
 | 1.5     | 20/11/2026 | Z. BEN-AKKA | Add LCD_CIRCLE after LCD_PIXEL. |
 | 1.6     | 20/11/2026 | Z. BEN-AKKA | Add LCD_LINE after LCD_CIRCLE. |
 | 1.7     | 25/11/2026 | Z. BEN-AKKA | Add LCD_TEXT after LCD_LINE. |
+| 1.8     | 26/11/2026 | Z. BEN-AKKA | Add TOUCH_DRAW after TOUCH_READ. |
 ****************************
 */
 
@@ -87,6 +88,7 @@ static const Command commands[] = {
   {HIL_CMD_LCD_TEXT, LcdTextCmd},
   {HIL_CMD_TOUCH_ID, TouchIdCmd},
   {HIL_CMD_TOUCH_READ, TouchReadCmd},
+  {HIL_CMD_TOUCH_DRAW, TouchDrawCmd},
 };
 
 #define COMMAND_COUNT ((uint32_t)(sizeof commands / sizeof commands[0]))
