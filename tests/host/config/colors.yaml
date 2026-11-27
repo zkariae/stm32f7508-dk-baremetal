@@ -4,13 +4,17 @@
 # \brief      Colour names and their RGB565 values, for the host tests that draw on the LCD.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       20/11/2026
+# \version    1.1
+# \date       27/11/2026
 #
 # \details
-#   Turns a colour name into the RGB565 value of an LCD_LINE, LCD_CIRCLE or
-#   LCD_FILL color argument (tests/protocol.md section 6.12). Used by the
-#   drawing test of tests/host/hil/cases/test_touch.py (HIL_DRAW_COLOR).
+#   Turns a colour name into the RGB565 value of a color argument
+#   (tests/protocol.md section 6.12): LCD_FILL, LCD_CIRCLE, LCD_LINE,
+#   LCD_TEXT color and bg, TOUCH_DRAW color. Read by:
+#     - tests/host/hil/cases/test_touch.py, the drawing test (HIL_DRAW_COLOR);
+#     - the TUI Options window, through values_from of run_options.yaml;
+#     - the TUI command catalogue (tui/core/catalog.py): the list of each
+#       color field, and the colour names of the scenario args.
 #
 #   Names are matched without case; the aliases are the French names.
 #   Values are quoted so YAML keeps them as text: an unquoted 0xF800 would be
@@ -18,10 +22,17 @@
 #   dev/apps/10-touch-paint/main.c, so the drawing test and the application
 #   use the same colours.
 #
+#   Rules checked when the TUI starts, which refuses the file otherwise:
+#   schema_version is 1 and colors a non-empty mapping; each entry has exactly
+#   rgb565 and aliases; rgb565 is a quoted 0x and 1 to 4 hex digits; aliases
+#   is a list of non-empty texts; no name or alias looks like an RGB565 value;
+#   no name or alias is used twice, case ignored.
+#
 # \section colors_yaml_version_history Version history
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 20/11/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 27/11/2026 | Z. BEN-AKKA | Name every reader and the rules checked by the TUI. |
 # ****************************
 
 schema_version: 1
