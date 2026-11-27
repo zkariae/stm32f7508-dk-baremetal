@@ -16,11 +16,12 @@ Not tested here: the options file and its rules (test_run_options.py), the
 pytest process (test_runner.py), and the operator tests themselves, played by
 hand on the board.
 
-Version: 1.0
-Date: 23/11/2026
+Version: 1.1
+Date: 27/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  23/11/2026  Initial version.
+  1.1  27/11/2026  Wait for the step after a run: the app stopped while it ran.
 """
 
 import asyncio
@@ -37,7 +38,7 @@ import test_ui_commands as ui  # noqa: E402
 from core.session import State  # noqa: E402
 from test_run_options import GOOD, write  # noqa: E402
 from ui import tests_pane  # noqa: E402  (the module: pytest would try to collect the class TestsPane)
-from ui.app import HilApp  # noqa: E402
+from ui.app import ConfirmScreen, HilApp  # noqa: E402
 from ui.options_screen import OptionsScreen  # noqa: E402
 
 pytestmark = pytest.mark.ui
@@ -109,11 +110,27 @@ def line(app) -> str:
 
 
 async def run(pilot, app, kind: str = "pytest") -> None:
-    """Start a run of that kind, end it, and wait until the TUI is connected again."""
+    """Start a run of that kind, end it, and wait for the step the TUI takes after it."""
     app.tests.post_message(tests_pane.TestsPane.Run(kind, ["T1"] if kind == "rx_check" else [], kind == "pytest"))
     await ui.wait_for(pilot, lambda: app.active_run is not None, "the run start")
     app.active_run.finish()
+    await after_run(pilot, app, kind)
+
+
+async def after_run(pilot, app, kind: str = "pytest") -> None:
+    """Wait for the run end, then for the step the TUI takes after it.
+
+    After pytest the TUI connects again and rebuilds the form; after T1-T8 it asks
+    whether to flash hil-bench. The test may end at once: the app must not stop
+    in the middle of that step, whose widgets would then be gone.
+    """
     await ui.wait_for(pilot, lambda: app.active_run is None, "the run end")
+    if kind == "rx_check":
+        await ui.wait_for(pilot, lambda: isinstance(app.screen, ConfirmScreen) and app.screen.query("#no"),
+                          "the question to flash hil-bench")
+        await ui.settle(pilot, app)
+    else:
+        await ui.until(pilot, app, State.CONNECTED)
 
 
 # Options window
@@ -273,7 +290,7 @@ def test_instruction_on_the_progress_line(tmp_path):
         await ui.wait_for(pilot, lambda: app.tests.done == 1, "the test end")
         assert INSTRUCTION not in ui.text(app, "#progress")  # Nothing left to do for the operator
         app.active_run.finish()
-        await ui.wait_for(pilot, lambda: app.active_run is None, "the run end")
+        await after_run(pilot, app)
         assert "PASS" in ui.text(app, "#progress")
         results = "\n".join(strip.text for strip in app.query_one("#results").lines)
         assert f"operator  {INSTRUCTION}" in results  # Kept for the reader
