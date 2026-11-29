@@ -5,8 +5,8 @@
 \brief      Phase I: text on the LCD, 11-text-console run in place and the HIL text command.
 
 \author     Z. BEN-AKKA
-\version    1.2
-\date       26/11/2026
+\version    1.3
+\date       29/11/2026
 
 \details
   Reference document of phase I. It records the frozen acceptance criteria,
@@ -21,6 +21,7 @@
 | 1.0     | 24/11/2026 | Z. BEN-AKKA | Initial version.                                    |
 | 1.1     | 25/11/2026 | Z. BEN-AKKA | Lot 1 proofs; decisions A to C; verified values.    |
 | 1.2     | 26/11/2026 | Z. BEN-AKKA | Lot 2 proofs; decision D; text type of the TUI.     |
+| 1.3     | 29/11/2026 | Z. BEN-AKKA | Lot 3 proofs: TOUCH_DRAW mode and colour lists of the TUI. |
 ****************************
 -->
 
@@ -36,7 +37,11 @@ register level (no HAL, no CMSIS, no C library):
   place from the QSPI flash behind the 08 bootloader, that shows what
   arrives on the ST-LINK UART;
 - **lot 2, `tests/`:** one HIL command, `LCD_TEXT` (protocol 1.4 → 1.5), with
-  its host tests.
+  its host tests;
+- **lot 3, `tests/`, decided on 26/11/2026:** one HIL command, `TOUCH_DRAW`
+  (protocol 1.5 → 1.6), a drawing mode in which `hil-bench` draws under the
+  finger as 10-touch-paint does, with its host tests; and in the TUI, every
+  `color` argument chosen from a list of `tests/host/config/colors.yaml`.
 
 Lot 1 can be delivered without lot 2: `hil-bench` then stays
 `fw=1.4.0 proto=1.4`.
@@ -63,6 +68,12 @@ explicit decision of the developer. The proofs are in section 10.
 | C10 | A rejected request changes no pixel | pytest | 2 |
 | C11 | `CAPS` returns 21 names in 3 pages; `LCD_TEXT` has its form in the TUI | pytest, TUI | 2 |
 | C12 | `hil-bench` below 64 KB of internal flash; suites green; T1–T8 unchanged | Size, Jenkins | 2 |
+| C13 | `TOUCH_DRAW` follows section 6.26: on and off, counters, `BUSY`, a rejected request has no effect | pytest on the board, without operator | 3 |
+| C14 | The drawing follows the finger, `errors=0`, and `off` keeps the drawing | Operator test, by eye | 3 |
+| C15 | The mode loses no byte and delays no `END` | 200 `HELLO` with and without the mode | 3 |
+| C16 | Each `color` argument of the TUI offers the colours of `colors.yaml`; the wire stays `0x` | TUI tests; the board (TC2) | 3 |
+
+C13 to C16 were added on 29/11/2026 by decision of the developer, with lot 3.
 
 ## 3. Constraints
 
@@ -96,10 +107,11 @@ dev/common/terminal/
 dev/apps/11-text-console/
 ├── main.c                       UART to terminal to LCD
 └── README.md                    Build, flash and manual checks
-tests/protocol.md                Protocol 1.5: section 6.25
-tests/firmware/hil_bench/        LCD_TEXT handler, names, keys and limits
-tests/host/                      commands.yaml, expected.py, cases/test_text.py, catalogue check
-tests/host/tui/                  Catalogue type `text`: form and its tests
+tests/protocol.md                Protocol 1.6: sections 6.25 and 6.26
+tests/firmware/hil_bench/        LCD_TEXT and TOUCH_DRAW handlers, poll of the mode in main.c
+tests/host/                      commands.yaml, colors.yaml, expected.py, cases/test_text.py,
+                                 cases/test_touch.py, catalogue check
+tests/host/tui/                  Catalogue types `text` and `color` (list of colors.yaml)
 ```
 
 Design choices of 24/11/2026, completed by decisions A to C (section 9.1):
@@ -163,6 +175,36 @@ ASCII, spaces kept, and the TUI sends it in hexadecimal (`wire_text` in
 `core/catalog.py`). The free form shows the hexadecimal. The `data` field of
 `LCD_TEXT` in `commands.yaml` has this type, with the default value `Hello`.
 
+`TOUCH_DRAW` (lot 3, `tests/protocol.md` section 6.26). The first design, one
+drawing step per request (TD1 to TD6), was replaced on 26/11/2026 by a mode,
+so that one command draws freely as 10-touch-paint does (R1 to R7):
+
+```text
+CMD id=3 command=TOUCH_DRAW state=on radius=4 color=0xF800
+RESULT id=3 status=OK
+END id=3
+CMD id=4 command=TOUCH_DRAW state=off
+RESULT id=4 status=OK points=212 strokes=3 errors=0
+END id=4
+```
+
+| Item | Choice |
+|:--|:--|
+| `state=on` | With `radius` 1 to 20 and `color` (RGB565, section 6.12); answers at once. While running, it only changes the radius and the colour |
+| The mode | When no UART byte waits, the main loop reads the controller every 10 ms at most: a disc on touch down, a stroke from the stored point while touched, end of the stroke on release; a failed read ends the stroke and counts in `errors` |
+| `state=off` | No other argument; `points`, `strokes` and `errors` since the `on` that started the mode, 0 if stopped; the drawing stays |
+| Stop | Only `off` or a reset; `LCD_INIT` clears the stored point, the mode goes on. No automatic stop |
+| Errors | `BUSY` before `LCD_INIT`, for `on` and `off`; `INVALID_ARGUMENT`, mode, stored point and framebuffer unchanged; `DEVICE_TIMEOUT` if `on` cannot configure I2C3 |
+| Link | The steps lose no received byte and delay no `END` (section 8.2) |
+| `CAPS` | After `TOUCH_READ`: 22 names, pages 8 + 7 + 7, longest line 126 bytes |
+| Shared code | `DrawStroke` of `lcd_commands.c`, moved unchanged from `LcdLineCmd` |
+
+The TUI shows each `color` argument as a list of `colors.yaml` beside a `0x`
+field (decided on 26/11/2026, every `color` argument): the default is picked
+when it is in the list, a typed value wins, the blank line sends no colour.
+A name or an alias, case ignored, is sent as its RGB565 value: the wire is
+unchanged. A scenario takes a name in its `args` too.
+
 ## 5. Sources
 
 The ST documents are read from `work/doc/ref/`, ignored by git.
@@ -189,6 +231,7 @@ Verified since 24/11/2026:
 | License | OFL 1.1, no reserved font name declared; `OFL.txt` copied unmodified. A delivered binary comes with it |
 | 8 × 16 cell | No glyph cut, empty or identical among the 95, checked by `ttf2c.py` |
 | Duration of `test_text.py` on the board | About 40 s: its 44 `LCD_TEXT` requests from 11:16:14 to 11:16:54 in `work/hil-results/pytest.log` of 26/11/2026 |
+| A step of the `TOUCH_DRAW` mode against the 22 ms of the UART queue (a bus wait is bounded by 1000000 loops, `I2C_POLL_TIMEOUT`) | No delay seen: the longest of 200 `HELLO` is 13 to 14 ms with and without the mode, in the two board runs whose log was read, one of them with the screen touched (section 10.3) |
 
 NOT VERIFIED on 26/11/2026:
 
@@ -204,6 +247,7 @@ NOT VERIFIED on 26/11/2026:
 | #134, `enhancement` | Lot 1: I1 to I19, C1 to C8 |
 | #135, `enhancement` | Lot 2: TE1 to TE8 and TA1 to TA5, C9 to C12; `paused` removed on 25/11/2026 (decision D) |
 | #136, `bug` | `UartInit` writes `USART_BRR` with the USART enabled |
+| Lot 3, `enhancement` | To be created with the lot 3 pull request: TD1 to TD9, TC1 to TC7, C13 to C16 |
 
 Each pull request carries its label and `Refs #n`. Each lot issue is closed
 by hand with a comment, after the tag.
@@ -238,9 +282,9 @@ The rules of `ci/README.md` section 9 apply, with these additions:
 ## 8. Release
 
 Decision D, taken on 25/11/2026: phase H part 2 (#105) had not started, so
-lot 2 comes now, before it. Release `v0.7.0`, both lots,
-`fw=1.5.0 proto=1.5`. TE0 was not needed: develop had not moved since
-`a851989`. The other two situations considered at I19:
+lot 2 comes now, before it. Lot 3 was added on 26/11/2026 to the same
+release: `v0.7.0`, the three lots, `fw=1.6.0 proto=1.6`. TE0 was not needed:
+develop had not moved since `a851989`. The other two situations considered at I19:
 
 | Situation after I19 | Order | Release |
 |:--|:--|:--|
@@ -250,7 +294,9 @@ lot 2 comes now, before it. Release `v0.7.0`, both lots,
 The phase H session was told before TE1, including the new TUI type `text`.
 It works in a separate repository and has not changed `tests/`. It is still
 to receive the rules of the `text` type, the merge commit and the HIL and TUI
-totals once lot 2 is in develop. Answer of the phase H session on 24/11/2026:
+totals once lot 2 is in develop, and for lot 3 `TOUCH_DRAW` and the colour
+lists, which change `core/catalog.py` and `ui/commands_pane.py` (the phase H
+session was not running on 26/11/2026). Answer of the phase H session on 24/11/2026:
 no date, part 2 starts after the `v0.1.0` tag of `hil-host`; the place of
 the `LCD_AFTER_INIT` check after part 2 is not decided.
 
@@ -324,6 +370,43 @@ HIL total after lot 2: 298 collected (256 on the board and 42 unit), 290
 passed and 8 skipped on the board without `HIL_OPERATOR`. After phase H, about
 256 (estimate, NOT VERIFIED). TUI: 377 passed without the board; 25 tests that
 need the board were not run.
+
+### 9.3 Lot 3
+
+28 commits, one file each, stacked on the integration branch `174f2db`, in
+this order:
+
+| # | File | Content | Criteria |
+|:-:|:--|:--|:--|
+| TD1 | `tests/protocol.md` 1.15 | `TOUCH_DRAW`, one step per request, section 6.26; future commands in 6.27 | C13 |
+| TD2 | `hil_protocol.h` 1.11 | Protocol 1.6, fw 1.6.0 | C13 |
+| TD3 | `lcd_commands.h` 1.4 | Stroke functions declared | C13 |
+| TD4 | `lcd_commands.c` 1.4 | `DrawStroke` shared with `LCD_LINE` | C13 |
+| TD5 | `touch_commands.h` 1.1 | `TouchDrawCmd` declared | C13 |
+| TD6 | `touch_commands.c` 1.2 | One step per request (replaced by R6) | C13 |
+| R1 | `tests/protocol.md` 1.16 | Section 6.26 rewritten as a mode; section 8.2 | C13, C15 |
+| R2 | `hil_protocol.h` 1.12 | States, keys `strokes` and `errors`, poll of 10 ms | C13 |
+| R3 | `touch_commands.h` 1.2 | `TouchDrawPoll` declared | C13 |
+| R4 | `lcd_commands.h` 1.5 | `LcdStrokeStored` declared, needed by `strokes` | C13 |
+| R5 | `lcd_commands.c` 1.5 | `LcdStrokeStored` | C13 |
+| R6 | `touch_commands.c` 1.3 | The mode, `on` and `off` | C13, C14 |
+| R7 | `tests/firmware/hil_bench/main.c` 1.5 | The poll while no byte is received | C14, C15 |
+| TD7 | `hil_protocol.h` 1.13, `commands.c` 1.8, `commands.yaml` 1.5, `expected.py` 1.8, `test_catalog.py` 1.5 | Name everywhere (exception, 5 commits, as TE6) | C13 |
+| TC1 | `tests/host/tui/core/catalog.py` 1.2 | Colour names of `colors.yaml` accepted, sent as their value | C16 |
+| TC2 | `tests/host/tui/ui/commands_pane.py` 1.2 | List beside the `0x` field | C16 |
+| TC3 | `tests/host/tui/tests/test_catalog.py` 1.6 | 40 cases | C16 |
+| TC4 | `tests/host/tui/tests/test_ui_commands.py` 1.4 | 18 cases | C16 |
+| TC4b | `tests/host/tui/tests/test_ui_options.py` 1.1 | Fix: the test waits for the step after a run | — |
+| TC5 | `tests/host/tui/README.md` 1.4 | `color` type documented | — |
+| TC5b | `tests/host/tui/tests/test_runner.py` 1.3 | Colour names in the scenario `args`, 5 cases | C16 |
+| TC6 | `tests/host/config/colors.yaml` 1.1 | Its readers and the rules checked by the TUI | — |
+| TC7 | `tests/host/config/commands.yaml` 1.6 | `color` type line | — |
+| TD8 | `tests/host/hil/cases/test_touch.py` 1.6 | 16 cases without operator; the drawing test uses the mode | C13 to C15 |
+| TD9 | `work/doc_zak/phaseI_text.md` 1.3 | Lot 3 proofs | — |
+
+HIL total after lot 3: 314 collected (272 on the board and 42 unit), 264
+passed and 8 skipped on the board without `HIL_OPERATOR`. TUI: 442 passed
+without the board; 26 tests that need the board were not run.
 
 ## 10. Proofs
 
@@ -420,4 +503,46 @@ Observations:
   then every variant was detected.
 - The miniterm output of TE2 and TE6 and the pytest summary lines were not
   copied.
+- Programs of the PC checks: outside the repository, not kept.
+
+### 10.3 Lot 3
+
+Recorded on 29/11/2026, lot 3 at `a4d2f8e` (TD8), stacked on the integration
+branch `174f2db`, local commits not pushed yet. The board ran `hil-bench`
+`build=fcb2ef5-dirty fw=1.6.0 proto=1.6`: `fcb2ef5` is TC7, and TD8 only adds
+a host test. The developer flashed and ran every board check.
+
+| # | Proof | Result |
+|:-:|:--|:--|
+| C13 | `touch_commands.c` and `lcd_commands.c` compiled on the PC against an independent model of the mode (sanitizers on, tick wrap included) | 0 difference in 12000 steps; 18 of 18 wrong variants detected, 2 equivalent ones not detected |
+| C13 | The requests of the 16 tests without operator replayed on `hil-bench` compiled for the PC, untouched controller | 263 requests, 0 difference with the answers the tests expect |
+| C13 | `pytest -m touch` on the board, without operator | "All passed" (reported by the developer); 22 passed and 8 skipped expected. The summary was not copied (NOT VERIFIED) |
+| C13, C14 | `HIL_OPERATOR=1 pytest -k test_touch_draw` on the board (17 tests) | "All passed" (reported by the developer). `work/hil-results/pytest.log` of 29/11/2026, 00:45: `Drawing done: firmware 815 points, 2 strokes, 0 errors; host saw 811 points, 2 strokes` (line copied from the log, see the observations) |
+| C14 | `off` then `LCD_PIXEL` on the host points; the strokes by eye | The test passed in both operator runs; the first one, 00:39: firmware 2352 points, 36 strokes, 0 errors; host 2347 points, 36 strokes, and every `off` of the other tests gave zeros. The strokes by eye: within "all passed" (reported by the developer) |
+| C15 | 200 `HELLO` stopped, then 200 in the mode, same log | `max 14.0 ms stopped, 13.8 ms in the mode`. First run, from the timestamps: 10 to 13 ms in both, mean 11.5 and 11.6 ms, with 16 points drawn during the burst |
+| C13 | `CAPS` of the PC build for IDs 1, 99 and 65535 (TD1) | 22 names, pages 8 + 7 + 7, longest line 126 bytes |
+| C16 | TUI tests without the board | 442 passed, 26 board tests not run. Wrong variants detected: 17 of 17 by TC3 (2 equivalent ones not detected), 12 of 12 by TC4, 5 of 5 by TC5b |
+| C16 | Colour lists in the TUI on the board (TC2) | Conform (reported by the developer, no output copied) |
+| C12 | Size of `hil-bench` at `a4d2f8e` | Text 21928 bytes, 33 % of the 64 KB of internal flash |
+| C7 | `make clean`, `make all`, `sha256sum -c` at `a4d2f8e` | 16 of 16 other images unchanged |
+| C12 | Required check `continuous-integration/jenkins/pr-merge` (suites, T1–T8) | Not run yet: lot 3 has no pull request (NOT VERIFIED) |
+
+Observations:
+
+- The design changed on 26/11/2026, after TD6 and TD7 were written: one
+  command must draw freely, so the step per request became a mode (R1 to R7).
+  TD7 was set aside and applied again after R7.
+- The first operator run failed `test_touch_draw_keeps_the_link`: the
+  developer touched the screen during its burst, and `off` gave
+  `points=16 strokes=1 errors=0`. That test now allows a touch, needs
+  `errors=0`, and logs its times before its checks.
+- The full TUI suite failed twice at TC4, each time one test of
+  `test_ui_options.py`: the app stopped while it connected again after a run,
+  or opened the question to flash. Measured on that file alone: 0 failure in
+  10 runs before TC2, 1 in 10 at TC4, 0 in 20 after TC4b.
+- `work/hil-results/pytest.log` of the 00:45 run was emptied at 00:48 by a
+  `pytest --collect-only` of `tests/host/hil` on the PC: any pytest session
+  of that folder starts the log again. Its proof lines had been copied
+  before; the other answers of that run are lost.
+- The miniterm output of TD2 and TD7 was not copied; that of TD4 was.
 - Programs of the PC checks: outside the repository, not kept.
