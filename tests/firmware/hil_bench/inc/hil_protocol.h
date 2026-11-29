@@ -5,8 +5,8 @@
 \brief      Minimal HIL protocol constants for the bench firmware.
 
 \author     Z. BEN-AKKA
-\version    1.10
-\date       25/11/2026
+\version    1.13
+\date       26/11/2026
 
 \details
   Defines the fixed UART, record, key and readiness-banner values shared by
@@ -27,6 +27,9 @@
 | 1.8     | 20/11/2026 | Z. BEN-AKKA | Protocol 1.4: LCD_LINE name, end point keys and radius limit. |
 | 1.9     | 25/11/2026 | Z. BEN-AKKA | Protocol 1.5: LCD_TEXT keys, font names and data limit; fw 1.5.0. |
 | 1.10    | 25/11/2026 | Z. BEN-AKKA | Protocol 1.5: LCD_TEXT command name. |
+| 1.11    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW limits; fw 1.6.0. |
+| 1.12    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW states, counter keys and poll period. |
+| 1.13    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW command name. |
 ****************************
 */
 
@@ -40,8 +43,8 @@
 
 /* ---- Protocol version (section 3) -------------------------------------- */
 #define HIL_PROTO_VERSION_MAJOR 1u
-#define HIL_PROTO_VERSION_MINOR 5u
-#define HIL_PROTO_VERSION_STR   "1.5"
+#define HIL_PROTO_VERSION_MINOR 6u
+#define HIL_PROTO_VERSION_STR   "1.6"
 
 /* ---- Line framing (section 2.2) ---------------------------------------- */
 /** Maximum line length in bytes, excluding the terminator. */
@@ -118,7 +121,7 @@
 #define HIL_GPIO_PORT_LAST  'K'
 #define HIL_GPIO_PIN_MAX    15u
 
-/* ---- LCD keys and limits (sections 6.12 to 6.19 and 6.23 to 6.25) ------ */
+/* ---- LCD keys and limits (sections 6.12 to 6.19 and 6.23 to 6.26) ------ */
 #define HIL_KEY_PLLSAI   "pllsai"
 #define HIL_KEY_PIXEL_HZ "pixel_hz"
 #define HIL_KEY_HSW      "hsw"
@@ -157,19 +160,26 @@
 /** Radius of LCD_CIRCLE, in pixels. */
 #define HIL_LCD_RADIUS_MIN 1u
 #define HIL_LCD_RADIUS_MAX 100u
-/** Radius of LCD_LINE, in pixels: a stroke across the screen stays far within the timeout. */
+/** Radius of LCD_LINE and TOUCH_DRAW, in pixels: a long stroke stays far within the timeout. */
 #define HIL_LCD_LINE_RADIUS_MAX 20u
 /** Largest distance between two disc centres of LCD_LINE, on each axis. */
 #define HIL_LCD_LINE_STEP 2
 /** Most characters in one LCD_TEXT. */
 #define HIL_LCD_TEXT_DATA_MAX 20u
 
-/* ---- Touch keys and limits (sections 6.20 to 6.22) --------------------- */
+/* ---- Touch keys and limits (sections 6.20 to 6.22 and 6.26) ------------ */
 #define HIL_KEY_CHIP_ID "chip_id"
 #define HIL_KEY_POINTS  "points"
 /** No touch access before this time after start, in milliseconds: the
  *  FT5336 reset is NRST and the controller needs 200 ms (section 6.20). */
 #define HIL_TOUCH_START_MS 300u
+#define HIL_KEY_STROKES    "strokes"
+#define HIL_KEY_ERRORS     "errors"
+#define HIL_TOUCH_DRAW_ON  "on"
+#define HIL_TOUCH_DRAW_OFF "off"
+/** Shortest time between two controller reads of the TOUCH_DRAW mode, in
+ *  milliseconds, as in 10-touch-paint (section 6.26). */
+#define HIL_TOUCH_DRAW_POLL_MS 10u
 
 #define HIL_STATUS_OK   "OK"
 #define HIL_STATUS_ERR  "ERR"
@@ -201,6 +211,7 @@
 #define HIL_CMD_LCD_TEXT     "LCD_TEXT"
 #define HIL_CMD_TOUCH_ID     "TOUCH_ID"
 #define HIL_CMD_TOUCH_READ   "TOUCH_READ"
+#define HIL_CMD_TOUCH_DRAW   "TOUCH_DRAW"
 #define HIL_CAPS_TOTAL_MIN   2u
 #define HIL_CAPS_TOTAL_MAX   255u
 
@@ -229,7 +240,7 @@
 #define HIL_FW_NAME         "hil-bench"
 
 /* Readiness banner values (protocol section 4.1). */
-#define HIL_FW_VERSION      "1.5.0"
+#define HIL_FW_VERSION      "1.6.0"
 #define HIL_RESET_UNKNOWN   "unknown"
 
 #endif /* HIL_PROTOCOL_H */

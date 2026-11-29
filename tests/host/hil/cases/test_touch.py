@@ -1,4 +1,4 @@
-"""TOUCH_ID and TOUCH_READ: protocol.md sections 6.20 to 6.22.
+"""TOUCH_ID, TOUCH_READ and TOUCH_DRAW: protocol.md sections 6.20 to 6.22 and 6.26.
 
 Each test starts after the two commands were found in the CAPS list (section
 3.4). The chip identifier comes from cases/expected.py, not from the firmware.
@@ -7,6 +7,14 @@ request most likely arrives before 300 ms, and the firmware waits instead of
 failing. points=0 needs that nobody touches the screen during the run (section
 6.20, note); it also covers a TD_STATUS count above 5 read as no touch. A
 rejected request must leave the state unchanged (section 7.1).
+
+The TOUCH_DRAW tests without operator also need an untouched screen: BUSY
+before LCD_INIT, on then off gives zeros and draws nothing, off when stopped
+and a second off, a second on, LCD_INIT during the mode, the rejected
+requests sent while the mode runs (off then gives zeros and the centre pixel
+stays white), and 200 HELLO during the mode, each with its END in time; the
+longest round trip, stopped and in the mode, goes to the log. That last test
+allows a touch: off must give errors=0, its points and strokes are logged.
 
 The corner, accuracy and drawing tests need an operator and run only with
 HIL_OPERATOR=1. Their instructions go to the terminal and to the logger
@@ -23,19 +31,21 @@ HIL_TOUCH_SEED=<n> replays a series. The drawing test works like the
 10-touch-paint application, in one colour (the protocol has no rectangle for
 a colour bar): HIL_DRAW_COLOR=<name or 0x...> chooses it, black by default;
 the names and their French aliases come from tests/host/config/colors.yaml,
-and white, invisible on the white screen, is refused. It draws a disc of
-radius 4 at each touched point, and one LCD_LINE
-between two points of a stroke, which the firmware fills with discs every
-2 pixels as the application does (section 6.24): one serial exchange per
-point, whatever the length. The drawing ends when the screen is released for
-3 s; drawn points are read back with LCD_PIXEL.
+and white, invisible on the white screen, is refused. The firmware draws:
+TOUCH_DRAW state=on radius=4 starts its mode, which polls the controller every
+10 ms and draws a disc, or a stroke from the previous point. The host only
+records the points with TOUCH_READ until the screen is released for 3 s, then
+sends state=off: errors must be 0 and points at least 10. The firmware and
+host counts go to the log, not compared: the two sample at different times.
+Host points inside a stroke, not its ends, are read back with LCD_PIXEL after
+off, which also checks that off keeps the drawing.
 
 Not tested: DEVICE_TIMEOUT and DEVICE_ERROR, which need a missing controller
-or a faulty bus, and the points after the first, which TOUCH_READ does not
-report.
+or a faulty bus, the points after the first, which TOUCH_READ does not report,
+and the drawn pixels against the firmware samples, which the host cannot see.
 
-Version: 1.5
-Date: 23/11/2026
+Version: 1.6
+Date: 27/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  20/11/2026  Initial version.
@@ -44,6 +54,7 @@ History:
   1.3  20/11/2026  Drawing test: one LCD_LINE per point instead of one LCD_CIRCLE per disc.
   1.4  20/11/2026  Drawing test: colour chosen with HIL_DRAW_COLOR, names from colors.yaml.
   1.5  23/11/2026  Operator instructions, corner tests included, on the logger hil.operator for the TUI.
+  1.6  27/11/2026  Drawing test with the TOUCH_DRAW mode of the firmware; tests of the mode without operator.
 """
 
 import logging
@@ -57,7 +68,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from cases.expected import LCD_HEIGHT, LCD_WIDTH, TOUCH_CHIP_ID, TOUCH_MAX_POINTS
+from cases.expected import LCD_HEIGHT, LCD_WIDTH, TOUCH_CHIP_ID, TOUCH_DRAW_RADIUS_MAX, TOUCH_MAX_POINTS
 
 pytestmark = pytest.mark.touch
 
@@ -149,6 +160,127 @@ def test_touch_extra_argument(touch, command, unchanged):
     response = touch.request(command)
     assert response.ok
     assert response.fields == unchanged
+
+
+# TOUCH_DRAW drawing mode (section 6.26), without operator: nobody touches the screen
+
+DRAW_COMMANDS = ("TOUCH_DRAW", "LCD_INIT", "LCD_FILL", "LCD_PIXEL")
+CENTRE = {"x": LCD_WIDTH // 2, "y": LCD_HEIGHT // 2}
+STOPPED = {"points": "0", "strokes": "0", "errors": "0"}
+DRAW_ON = {"state": "on", "radius": BRUSH_RADIUS, "color": BLACK}
+WAIT_STEPS = 0.5      # Seconds of mode, about 50 steps of 10 ms
+LINK_REQUESTS = 200   # HELLO sent during the mode
+
+
+@pytest.fixture
+def drawing(touch):
+    """LCD_INIT on a white screen, TOUCH_DRAW supported; the mode is stopped and the screen white after."""
+    for command in DRAW_COMMANDS:
+        touch.require(command)
+    assert touch.request("LCD_INIT").ok
+    assert touch.request("LCD_FILL", color=WHITE).ok
+    _target["centre"] = None  # The accuracy disc, if any, is gone
+    yield touch
+    touch.request("TOUCH_DRAW", state="off")  # Never left running; never hides a failure of the test
+    touch.request("LCD_FILL", color=WHITE)
+
+
+def stop_untouched(board) -> None:
+    """off gives zeros, nothing was drawn at the centre."""
+    response = board.request("TOUCH_DRAW", state="off")
+    assert response.ok
+    assert response.fields == STOPPED
+    response = board.request("LCD_PIXEL", **CENTRE)
+    assert response.ok
+    assert response.fields["color"] == WHITE
+
+
+def test_touch_draw_busy_before_lcd_init(touch_reset):
+    """BUSY before LCD_INIT, for on and off alike (section 6.26)."""
+    touch_reset.require("TOUCH_DRAW")
+    for args in (DRAW_ON, {"state": "off"}):
+        response = touch_reset.request("TOUCH_DRAW", **args)
+        assert (response.status, response.code) == ("ERR", "BUSY")
+
+
+def test_touch_draw_untouched(drawing):
+    response = drawing.request("TOUCH_DRAW", **DRAW_ON)
+    assert response.ok
+    assert response.fields == {}
+    time.sleep(WAIT_STEPS)
+    stop_untouched(drawing)
+
+
+def test_touch_draw_off_when_stopped(drawing):
+    """off without on, and a second off: zeros (section 6.26)."""
+    stop_untouched(drawing)
+    stop_untouched(drawing)
+
+
+def test_touch_draw_on_twice(drawing):
+    """A second on while running only changes the radius and the colour."""
+    assert drawing.request("TOUCH_DRAW", **DRAW_ON).ok
+    response = drawing.request("TOUCH_DRAW", state="on", radius=TOUCH_DRAW_RADIUS_MAX, color="0xF800")
+    assert response.ok
+    assert response.fields == {}
+    stop_untouched(drawing)
+
+
+def test_touch_draw_lcd_init_keeps_the_mode(drawing):
+    """LCD_INIT during the mode clears the stored point only: the mode goes on."""
+    assert drawing.request("TOUCH_DRAW", **DRAW_ON).ok
+    assert drawing.request("LCD_INIT").ok
+    assert drawing.request("LCD_FILL", color=WHITE).ok
+    time.sleep(WAIT_STEPS)
+    stop_untouched(drawing)
+
+
+@pytest.mark.parametrize("args", [
+    {},
+    {"state": "bad"},
+    {"state": "on", "color": BLACK},
+    {"state": "on", "radius": BRUSH_RADIUS},
+    {**DRAW_ON, "radius": 0},
+    {**DRAW_ON, "radius": TOUCH_DRAW_RADIUS_MAX + 1},
+    {**DRAW_ON, "color": "0x10000"},
+    {**DRAW_ON, "color": "red"},  # Names are a host matter: the firmware takes 0x only
+    {"state": "off", "radius": BRUSH_RADIUS},
+    {**DRAW_ON, "x": 1},
+], ids=["no_state", "bad_state", "on_no_radius", "on_no_color", "radius_zero", "radius_above_max",
+        "color_five_digits", "color_name", "off_with_radius", "extra_argument"])
+def test_touch_draw_rejected(drawing, args):
+    """Sent while the mode runs: INVALID_ARGUMENT, mode and framebuffer unchanged (section 7.1)."""
+    assert drawing.request("TOUCH_DRAW", **DRAW_ON).ok
+    assert_rejected(drawing.request("TOUCH_DRAW", **args))
+    stop_untouched(drawing)
+
+
+def hello_round_trips(board) -> list:
+    """Seconds of each of LINK_REQUESTS HELLO exchanges; the adapter fails one without its END in time."""
+    times = []
+    for _ in range(LINK_REQUESTS):
+        start = time.monotonic()
+        assert board.request("HELLO").ok
+        times.append(time.monotonic() - start)
+    return times
+
+
+def test_touch_draw_keeps_the_link(drawing):
+    """The steps of the mode lose no byte and do not delay the END (section 8.2).
+
+    A touch during the burst is allowed: it only adds bus reads and drawing to
+    the steps, so off must give errors=0 but may count points.
+    """
+    idle = hello_round_trips(drawing)
+    assert drawing.request("TOUCH_DRAW", **DRAW_ON).ok
+    running = hello_round_trips(drawing)
+    response = drawing.request("TOUCH_DRAW", state="off")
+    logging.getLogger(__name__).info(  # Before the checks: the times stay in the log if one fails
+        "HELLO round trip, %d requests: max %.1f ms stopped, %.1f ms in the mode; off gave %s",
+        LINK_REQUESTS, max(idle) * 1000, max(running) * 1000, response.fields)
+    assert response.ok
+    assert set(response.fields) == set(STOPPED)
+    assert response.fields["errors"] == "0"
 
 
 def wait_for_points(board, touched: bool) -> dict:
@@ -255,68 +387,64 @@ def draw_color(text: str, colors: dict) -> tuple:
     return name, value
 
 
-def brush(board, point, color: str) -> None:
-    """One disc of the brush at point."""
-    x, y = point
-    assert board.request("LCD_CIRCLE", x=x, y=y, radius=BRUSH_RADIUS, color=color).ok
-
-
-def stroke(board, start, end, color: str) -> None:
-    """One LCD_LINE from start to end: the firmware fills it with discs every 2 pixels (section 6.24)."""
-    (x0, y0), (x1, y1) = start, end
-    assert board.request("LCD_LINE", x0=x0, y0=y0, x1=x1, y1=y1, radius=BRUSH_RADIUS, color=color).ok
-
-
-def draw(board, color: str) -> tuple:
-    """Follow the finger until the screen is released for DRAW_END; (points, strokes)."""
-    points, strokes = [], 0
-    previous, released_since = None, None
+def record(board) -> list:
+    """Strokes the host sees with TOUCH_READ until the screen is released for DRAW_END; the firmware draws."""
+    strokes, current, released_since = [], None, None
     start = time.monotonic()
     while time.monotonic() - start < DRAW_MAX:
         response = board.request("TOUCH_READ")
         assert response.ok
         now = time.monotonic()
         if response.fields["points"] != "0":
-            point = (int(response.fields["x"]), int(response.fields["y"]))
-            points.append(point)
-            if previous is None:
-                strokes += 1
-                brush(board, point, color)  # Touch down
-            elif point != previous:
-                stroke(board, previous, point, color)
-            previous, released_since = point, None
+            if current is None:
+                current = []
+                strokes.append(current)
+            current.append((int(response.fields["x"]), int(response.fields["y"])))
+            released_since = None
         else:
-            previous = None  # The next touch starts a new stroke
+            current = None  # The next touch starts a new stroke
             released_since = released_since or now
             if now - released_since >= DRAW_END:
                 break
-        # No pause: one TOUCH_READ exchange already lasts about as long as the 10 ms poll of 10-touch-paint
-    return points, strokes
+    return strokes
+
+
+def checked_points(strokes: list) -> list:
+    """At most DRAW_CHECKED points read back: the ends of each stroke left out.
+
+    The firmware samples every 10 ms and the host at each TOUCH_READ exchange, so
+    the two see a stroke start and end at slightly different places.
+    """
+    inner = [point for stroke in strokes for point in stroke[1:-1]]
+    return inner[::max(1, len(inner) // DRAW_CHECKED)][:DRAW_CHECKED]
 
 
 @pytest.mark.skipif(not OPERATOR, reason="needs an operator: set HIL_OPERATOR=1")
-def test_touch_draw(touch, capsys):
-    """Free drawing as in 10-touch-paint: the strokes follow the finger and are in the framebuffer."""
+def test_touch_draw(drawing, capsys):
+    """Free drawing as in 10-touch-paint, drawn by the firmware mode; off keeps the drawing (section 6.26)."""
     try:
         name, color = draw_color(os.environ.get("HIL_DRAW_COLOR", "black"), load_colors())
     except ValueError as error:
         pytest.fail(str(error))  # Before anything is drawn
-    for command in ("LCD_INIT", "LCD_FILL", "LCD_CIRCLE", "LCD_LINE", "LCD_PIXEL"):
-        touch.require(command)
-    assert touch.request("LCD_INIT").ok
-    assert touch.request("LCD_FILL", color=WHITE).ok
-    _target["centre"] = None  # The accuracy disc, if any, is gone
-    wait_for_points(touch, touched=False)
+    wait_for_points(drawing, touched=False)
+    assert drawing.request("TOUCH_DRAW", state="on", radius=BRUSH_RADIUS, color=color).ok
     tell(capsys, f"Draw on the screen with one finger in {name} ({color}); lift it for {DRAW_END:.0f} s to finish")
-    wait_for_points(touch, touched=True)  # First touch within TOUCH_WAIT
-    points, strokes = draw(touch, color)
-    try:
-        tell(capsys, f"Drawing done: {len(points)} points, {strokes} strokes")
-        assert len(points) >= DRAW_MIN_POINTS, f"{len(points)} points, at least {DRAW_MIN_POINTS} needed"
-        assert all(x < LCD_WIDTH and y < LCD_HEIGHT for x, y in points)
-        for x, y in points[::max(1, len(points) // DRAW_CHECKED)][:DRAW_CHECKED]:
-            response = touch.request("LCD_PIXEL", x=x, y=y)
-            assert response.ok
-            assert response.fields["color"] == color, f"({x}, {y}) touched but not drawn in {name}"
-    finally:
-        touch.request("LCD_FILL", color=WHITE)  # Leave a white screen; never hides the failure above
+    wait_for_points(drawing, touched=True)  # First touch within TOUCH_WAIT
+    strokes = record(drawing)
+    response = drawing.request("TOUCH_DRAW", state="off")
+    assert response.ok
+    counts = {key: int(value) for key, value in response.fields.items()}
+    seen = sum(len(stroke) for stroke in strokes)
+    tell(capsys, f"Drawing done: firmware {counts['points']} points, {counts['strokes']} strokes, "
+                 f"{counts['errors']} errors; host saw {seen} points, {len(strokes)} strokes")
+    assert set(counts) == {"points", "strokes", "errors"}
+    assert counts["errors"] == 0
+    assert counts["points"] >= DRAW_MIN_POINTS, f"{counts['points']} points, at least {DRAW_MIN_POINTS} needed"
+    assert counts["strokes"] >= 1
+    points = checked_points(strokes)
+    assert points, "no point inside a stroke to read back"
+    for x, y in points:
+        assert x < LCD_WIDTH and y < LCD_HEIGHT
+        response = drawing.request("LCD_PIXEL", x=x, y=y)
+        assert response.ok
+        assert response.fields["color"] == color, f"({x}, {y}) touched but not drawn in {name}"

@@ -13,7 +13,10 @@ which pauses the session thread does not take a ready answer for a timeout.
 Checked: the list follows CAPS and the catalogue, each catalogue command is
 sent from its form with its default arguments, a typed error sends nothing,
 the free form sends a rejected value, a text field is typed in ASCII and sent
-in hexadecimal with its spaces, from both forms, the confirmation of a
+in hexadecimal with its spaces, from both forms, each color field lists
+the colours of colors.yaml with its default picked, a picked or typed name
+is sent as its value, a typed 0x value wins, the blank line sends no
+colour, the confirmation of a
 command with an effect, Send only in a session, a timeout and an unexpected reset lose the
 session and Recover brings it back, a busy port names its holder, the keys
 work from a field, Quit frees the port, and hil_tui.py stops on a bad bench
@@ -22,28 +25,30 @@ or catalogue.
 Not tested here: the real port and board (E16), the make targets, and the
 rendering in a real terminal (the VS Code key capture was checked by hand).
 
-Version: 1.3
-Date: 25/11/2026
+Version: 1.4
+Date: 26/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  13/11/2026  Wider timeouts of the fake bench and a longer wait: a loaded CI host missed the 0.3 s answer.
   1.2  16/11/2026  CAPS pages limited by the 128 byte line, as hil-bench: 8 names and next=16 passed it.
   1.3  25/11/2026  Add the text field tests.
+  1.4  26/11/2026  Add the colour list tests.
 """
 
 import asyncio
 import copy
 
 import pytest
+import yaml
 
 pytest.importorskip("textual")
 
-from textual.widgets import Button, Checkbox, Input, OptionList, Static  # noqa: E402
+from textual.widgets import Button, Checkbox, Input, OptionList, Select, Static  # noqa: E402
 
 import hil_tui  # noqa: E402
 from adapters.serial_adapter import PortBusy, SerialAdapter  # noqa: E402
-from core.catalog import default_text, load  # noqa: E402
+from core.catalog import DEFAULT_COLORS, default_text, load  # noqa: E402
 from core.session import Session, State, load_bench  # noqa: E402
 from ui.app import ConfirmScreen, HilApp  # noqa: E402
 from ui.monitor import Monitor  # noqa: E402
@@ -381,6 +386,174 @@ def test_free_form_shows_default_text_in_hexadecimal(play_text):
         assert app.query_one("#free-line", Input).value == "x=3 n=48656C6C6F"
 
     play_text(scenario)
+
+
+# Colour fields: a list of colors.yaml beside a 0x field
+
+COLOURS = yaml.safe_load(DEFAULT_COLORS.read_text(encoding="utf-8"))["colors"]  # Read here, not through catalog.py
+COLOUR_ARGS = [(name, arg.name) for name in NAMES for arg in CATALOG.commands[name].args if arg.type == "color"]
+
+COLOUR_CATALOGUE = """\
+schema_version: 1
+commands:
+  CMD:
+    group: G
+    summary: s
+    spec: "6.1"
+    args:
+      color: {type: color, default: 0x1234}
+"""
+
+
+def value_of(name: str) -> str:
+    return COLOURS[name]["rgb565"]
+
+
+def options(pick: Select) -> list:
+    """(prompt, value) of the list, the blank line left out."""
+    return [(str(prompt), value) for prompt, value in pick._options if value is not Select.NULL]
+
+
+def test_colour_arguments_of_the_catalogue():
+    """The parametrized test below covers every color argument, so a new one is not left out silently."""
+    assert COLOUR_ARGS == [("LCD_FILL", "color"), ("LCD_CIRCLE", "color"), ("LCD_LINE", "color"),
+                           ("LCD_TEXT", "color"), ("LCD_TEXT", "bg"), ("TOUCH_DRAW", "color")]
+
+
+@pytest.mark.parametrize("name, arg", COLOUR_ARGS, ids=[f"{name}_{arg}" for name, arg in COLOUR_ARGS])
+def test_colour_list_in_every_colour_field(name, arg):
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, name)
+        pick = app.query_one(f"#pick-{arg}", Select)
+        assert options(pick) == [(", ".join([colour, *entry["aliases"]]), colour) for colour, entry in COLOURS.items()]
+        assert any(value is Select.NULL for _, value in pick._options)  # The blank line: no colour
+        assert app.query_one(f"#arg-{arg}", Input).placeholder.startswith("or 0x and 1 to 4 hex digits")
+
+    drive(rig, scenario)
+
+
+def test_colour_default_is_preselected():
+    rig = Rig()
+    seen = {}
+
+    async def scenario(pilot, app):
+        for name, arg in [("LCD_FILL", "color"), ("LCD_TEXT", "color"), ("LCD_TEXT", "bg")]:
+            await select(pilot, app, name)
+            seen[name, arg] = (app.query_one(f"#pick-{arg}", Select).value, app.query_one(f"#arg-{arg}", Input).value)
+
+    drive(rig, scenario)
+    assert seen == {("LCD_FILL", "color"): ("black", ""), ("LCD_TEXT", "color"): ("white", ""),
+                    ("LCD_TEXT", "bg"): ("black", "")}
+
+
+def test_unlisted_default_stays_typed(tmp_path):
+    """A default that is not in colors.yaml: nothing picked, the value in the 0x field, sent as is."""
+    path = tmp_path / "commands.yaml"
+    path.write_text(COLOUR_CATALOGUE, encoding="utf-8")
+    rig = Rig(caps=["HELLO", "CAPS", "CMD"])
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "CMD")
+        assert app.query_one("#pick-color", Select).value is Select.NULL
+        assert app.query_one("#arg-color", Input).value == "0x1234"
+        await send(pilot)
+        assert rig.requests() == ["command=CMD color=0x1234"]
+
+    drive(rig, scenario, catalog=load(path))
+
+
+async def pick(pilot, arg: str, colour) -> None:
+    pilot.app.query_one(f"#pick-{arg}", Select).value = colour
+    await pilot.pause()
+
+
+@pytest.mark.parametrize("colour", ["red", "orange", "grey"])
+def test_picked_colour_is_sent_as_its_value(colour):
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "LCD_FILL")
+        await pick(pilot, "color", colour)
+        await send(pilot)
+        assert rig.requests() == [f"command=LCD_FILL color={value_of(colour)}"]
+
+    drive(rig, scenario)
+
+
+def test_typed_hex_wins_over_the_list():
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "LCD_FILL")
+        await pick(pilot, "color", "red")
+        app.query_one("#arg-color", Input).value = "0x07E0"
+        await send(pilot)
+        assert rig.requests() == ["command=LCD_FILL color=0x07E0"]
+
+    drive(rig, scenario)
+
+
+def test_typed_colour_name_is_sent_as_its_value():
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "LCD_FILL")
+        app.query_one("#arg-color", Input).value = "Red"
+        await send(pilot)
+        assert rig.requests() == [f"command=LCD_FILL color={value_of('red')}"]
+
+    drive(rig, scenario)
+
+
+@pytest.mark.parametrize("state", ["off", "on"])
+def test_blank_colour_is_not_sent(state):
+    """TOUCH_DRAW has no default colour: the blank line sends no color, state=off takes none."""
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "TOUCH_DRAW")
+        assert app.query_one("#pick-color", Select).value is Select.NULL
+        if state == "on":
+            app.query_one("#arg-state", Select).value = "on"
+            app.query_one("#arg-radius", Input).value = "4"
+            await pick(pilot, "color", "blue")
+        await send(pilot)
+        expected = {"off": "command=TOUCH_DRAW state=off",
+                    "on": f"command=TOUCH_DRAW state=on radius=4 color={value_of('blue')}"}
+        assert rig.requests() == [expected[state]]
+
+    drive(rig, scenario)
+
+
+def test_free_form_shows_the_colour_in_hex():
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "LCD_FILL")
+        await pick(pilot, "color", "orange")
+        await check_free(pilot, app)
+        assert app.query_one("#free-line", Input).value == f"color={value_of('orange')}"
+        await send(pilot)
+        assert rig.requests() == [f"command=LCD_FILL color={value_of('orange')}"]
+
+    drive(rig, scenario)
+
+
+def test_typed_colour_error_sends_nothing():
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "LCD_FILL")
+        app.query_one("#arg-color", Input).value = "pink"
+        await send(pilot)
+        assert rig.requests() == []
+        message = text(app, "#err-color")
+        assert message.startswith("color: RGB565 colour: ") and message.endswith(", or a colour name of colors.yaml")
+        assert "Not sent" in text(app, "#form-error")
+
+    drive(rig, scenario)
 
 
 @pytest.mark.parametrize("answer", ["no", "escape", "enter"])

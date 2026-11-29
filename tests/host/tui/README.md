@@ -5,8 +5,8 @@
 \brief      HIL bench TUI: frozen criteria, architecture and phase E plan.
 
 \author     Z. BEN-AKKA
-\version    1.3
-\date       25/11/2026
+\version    1.4
+\date       27/11/2026
 
 \details
   Reference document of the terminal interface that drives the HIL bench
@@ -22,6 +22,7 @@
 | 1.1     | 17/11/2026 | Z. BEN-AKKA | Add the proof of each criterion, the run folder files, the minicom limit and the CI board skip. |
 | 1.2     | 23/11/2026 | Z. BEN-AKKA | Add the run options and the operator instructions. |
 | 1.3     | 25/11/2026 | Z. BEN-AKKA | Add the text argument type. |
+| 1.4     | 27/11/2026 | Z. BEN-AKKA | Add the colour names of the color argument type. |
 ****************************
 -->
 
@@ -146,6 +147,14 @@ form can also send a deliberately invalid value.
 A `text` argument is typed in ASCII and sent in hexadecimal, two digits per
 character. Its spaces are kept, and `bytes: [min, max]` limits its length. The
 free form shows the hexadecimal, and a scenario holds the ASCII text.
+
+A `color` argument takes an RGB565 value, `0x` and 1 to 4 hex digits, or a
+name or alias of `tests/host/config/colors.yaml`, case ignored; a name is sent
+as its value. The typed form shows the colours of that file in a list beside a
+`0x` field: the default is picked when it is in the list, a typed value wins
+over the list, and the blank line sends no colour. The free form shows the
+value. In a scenario, `args` may hold a name too, while `expect` is compared
+with the text of the response and stays `0x` and 4 digits.
 
 ### 4.3 Runs
 
