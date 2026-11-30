@@ -14,7 +14,8 @@ files. The runs go to tmp_path, never to work/hil-results.
     during a fake flash (deferred) and twice during it (forced), with the
     process group checked gone (C2); T1-T8 with fake scripts; scenario runs;
     the run options reach the pytest process, run.json and the report.
-  - core/scenario.py: the step outcomes, the exit codes and the refused files.
+  - core/scenario.py: the step outcomes, the exit codes and the refused files;
+    a colour name of the args is sent as its value, one in expect stays text.
   - core/suites.py: the UART RX plan, the collection of tests/host/hil (no
     total written here, C5) and a broken collection kept in its family.
 
@@ -22,13 +23,14 @@ Not tested here: the board, the real flash, make and the real
 uart_rx_check.py (checked by hand on the board in E20), and the display
 (tests_pane.py).
 
-Version: 1.2
-Date: 23/11/2026
+Version: 1.3
+Date: 27/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
   1.1  11/11/2026  Test Totals by the junit.xml rule of pytest before and from 9.1, and each teardown error case.
   1.2  23/11/2026  Test the run options: environment of the run, run.json and report line.
+  1.3  27/11/2026  Test the colour names in the scenario args.
 """
 
 import json
@@ -43,11 +45,12 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 from adapters.outcomes import UnexpectedReset
 from adapters.serial_adapter import Response
 from core import report as reports
-from core.catalog import load as load_catalog
+from core.catalog import DEFAULT_COLORS, load as load_catalog
 from core.runner import PLUGINS_DIR, REPO, Run, Totals, junit_counts_teardown_once
 from core.scenario import ScenarioError, load, load_all, run as play_scenario
 from core.suites import SuitesError, discover_all, discover_pytest, discover_rx, discover_scenarios, rx_selection
@@ -282,7 +285,11 @@ BAD = {
     "no_name": ('steps:\n  - {prompt: "hi"}\n', "name must be a non-empty string"),
     "prompt_with_expect": ('name: x\nsteps:\n  - {prompt: "hi", expect: {a: 1}}\n',
                            "step 1: a prompt step has no args or expect"),
+    "unknown_colour": ("name: x\nsteps:\n  - {command: LCD_FILL, args: {color: pink}}\n",
+                       "step 1: LCD_FILL color: RGB565 colour: 0x followed by 1 to 4 hexadecimal digits, "
+                       "or a colour name of colors.yaml"),
 }
+COLOURS = yaml.safe_load(DEFAULT_COLORS.read_text(encoding="utf-8"))["colors"]  # Read here, not through catalog.py
 
 
 # Helpers
@@ -787,8 +794,37 @@ def test_scenario_refused(tmp_path, name):
         load(path, CATALOG)
     assert str(error.value).startswith(f"{path}: ")
     assert fragment in str(error.value)
-    if name == "out_of_range":
-        assert "quote" not in str(error.value)  # The hint is for hex values only
+    if name in ("out_of_range", "unknown_colour"):
+        assert "quote" not in str(error.value)  # The hint is for unquoted hex values only
+
+
+@pytest.mark.parametrize("typed, colour", [("red", "red"), ("Rouge", "red"), ("gris", "grey")],
+                         ids=["name", "alias_other_case", "alias"])
+def test_scenario_colour_name_is_sent_as_its_value(tmp_path, typed, colour):
+    path = write(tmp_path, {"fill.yaml": f"name: x\nsteps:\n  - {{command: LCD_FILL, args: {{color: {typed}}}}}\n"})
+    scenario = load(path / "fill.yaml", CATALOG)
+    value = COLOURS[colour]["rgb565"]
+    assert scenario.steps[0].args == {"color": value}
+    sent = []
+
+    def request(name, args):
+        sent.append((name, args))
+        return Response(1, "OK", None, {})
+
+    assert play_scenario(scenario, request, lambda text: True, lambda event: None) == 0
+    assert sent == [("LCD_FILL", {"color": value})]
+
+
+def test_scenario_expect_keeps_the_text(tmp_path):
+    """expect is compared with the text of the response: a colour name there is not its value."""
+    text = "name: x\nsteps:\n  - {command: LCD_PIXEL, args: {x: 0, y: 0}, expect: {color: red}}\n"
+    scenario = load(write(tmp_path, {"pixel.yaml": text}) / "pixel.yaml", CATALOG)
+    events = []
+    result = play_scenario(scenario, requester(color=COLOURS["red"]["rgb565"]), lambda text: True, events.append)
+    reports = [event for event in events if event["event"] == "report"]
+    assert result == 1
+    assert [(event["hil_outcome"], event["message"]) for event in reports] == [
+        ("FUNCTIONAL_ERROR", f"color: expected red, got {COLOURS['red']['rgb565']}")]
 
 
 def test_scenario_load_all(tmp_path):

@@ -4,14 +4,14 @@
 # \brief      HIL command catalogue: arguments, defaults and effects of each command.
 #
 # \author     Z. BEN-AKKA
-# \version    1.3
-# \date       20/11/2026
+# \version    1.6
+# \date       27/11/2026
 #
 # \details
 #   CAPS gives the command names only; this catalogue tells how to ask for
 #   each command, so the TUI builds its forms from data (tests/host/tui/
 #   README.md section 4.2). Source: tests/protocol.md section 6, not the
-#   firmware. The order follows the CAPS list of protocol 1.4.
+#   firmware. The order follows the CAPS list of protocol 1.6.
 #
 #   Entry fields:
 #     group     Display group.
@@ -27,8 +27,10 @@
 #     int       min, max: unsigned decimal, no leading zeros.
 #     hex       digits: [min, max] after 0x; min, max; multiple_of.
 #     hexdata   bytes: [min, max]; two hexadecimal digits per byte.
+#     text      bytes: [min, max]; typed in ASCII, sent as hexdata.
 #     letter    min, max: one uppercase letter.
-#     color     RGB565, 0x and 1 to 4 digits (section 6.12).
+#     color     RGB565, 0x and 1 to 4 digits (section 6.12), or a name or
+#               alias of colors.yaml, sent as its value; default in 0x.
 #
 #   Checks between arguments (QSPI_READ addr + len, QSPI_WRITE page) stay
 #   with the firmware, which answers INVALID_ARGUMENT. Timeouts come from
@@ -42,6 +44,9 @@
 # | 1.1     | 20/11/2026 | Z. BEN-AKKA | Add TOUCH_ID and TOUCH_READ (protocol 1.4). |
 # | 1.2     | 20/11/2026 | Z. BEN-AKKA | Add LCD_CIRCLE (protocol 1.4). |
 # | 1.3     | 20/11/2026 | Z. BEN-AKKA | Add LCD_LINE (protocol 1.4). |
+# | 1.4     | 25/11/2026 | Z. BEN-AKKA | Add LCD_TEXT and the text type (protocol 1.5). |
+# | 1.5     | 26/11/2026 | Z. BEN-AKKA | Add the TOUCH_DRAW drawing mode (protocol 1.6). |
+# | 1.6     | 27/11/2026 | Z. BEN-AKKA | Describe the colour names of the color type. |
 # ****************************
 
 schema_version: 1
@@ -189,7 +194,20 @@ commands:
       radius: {type: int, min: 1, max: 20, default: 4}
       color: {type: color, default: 0x0000}
 
-  # No requires: the touch commands do not depend on LCD_INIT (section 6.20)
+  LCD_TEXT:
+    group: LCD
+    summary: Draw characters side by side on one line
+    spec: "6.25"
+    requires: LCD_INIT
+    args:
+      x: {type: int, min: 0, max: 479, default: 0}
+      y: {type: int, min: 0, max: 271, default: 0}
+      font: {type: enum, values: ["1bpp", "4bpp"], default: "4bpp"}
+      color: {type: color, default: 0xFFFF}
+      bg: {type: color, default: 0x0000}
+      data: {type: text, bytes: [1, 20], default: "Hello"}
+
+  # No requires: TOUCH_ID and TOUCH_READ do not depend on LCD_INIT (section 6.20)
   TOUCH_ID:
     group: Touch
     summary: Read the chip identifier of the touch controller
@@ -201,3 +219,15 @@ commands:
     summary: Read the number of touch points and the first point
     spec: "6.22"
     args: {}
+
+  # TOUCH_DRAW draws in the framebuffer: BUSY before LCD_INIT (section 6.26).
+  # radius and color go with state=on only: state=off takes no other argument.
+  TOUCH_DRAW:
+    group: Touch
+    summary: Start or stop the drawing mode; radius and color with on only
+    spec: "6.26"
+    requires: LCD_INIT
+    args:
+      state: {type: enum, values: ["on", "off"], default: "off"}
+      radius: {type: int, min: 1, max: 20, required: false}
+      color: {type: color, required: false}
