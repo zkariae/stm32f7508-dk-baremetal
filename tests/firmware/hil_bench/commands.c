@@ -5,11 +5,11 @@
 \brief      Command table of the HIL protocol firmware: HELLO, CAPS, LED, QSPI, GPIO, LCD and touch commands.
 
 \author     Z. BEN-AKKA
-\version    1.8
-\date       26/11/2026
+\version    1.9
+\date       30/11/2026
 
 \details
-  Implements protocol.md sections 6.2 to 6.10; GPIO_CONFIG and the LCD
+  Implements protocol.md sections 6.2 to 6.10 and 6.27; GPIO_CONFIG and the LCD
   commands (sections 6.11 to 6.19 and 6.23 to 6.25) are in lcd_commands.c, TOUCH_ID,
   TOUCH_READ and TOUCH_DRAW (sections 6.20 to 6.22 and 6.26) in touch_commands.c.
   - HELLO takes no argument and returns name, proto, fw and build, the
@@ -23,6 +23,8 @@
     before any flash access, so INVALID_ARGUMENT leaves the flash unchanged
     (section 7.1). Erase and write are limited to the test area; written
     bytes are not read back. main.c resets the flash before the banner.
+  - QSPI_DUMP checks its arguments too, then sends DATA records of 32 bytes
+    before RESULT, which carries len and the CRC-32 (section 6.27).
   A new command is added to the table only once it is specified in
   protocol.md section 6 (section 6.1).
 
@@ -38,6 +40,7 @@
 | 1.6     | 20/11/2026 | Z. BEN-AKKA | Add LCD_LINE after LCD_CIRCLE. |
 | 1.7     | 25/11/2026 | Z. BEN-AKKA | Add LCD_TEXT after LCD_LINE. |
 | 1.8     | 26/11/2026 | Z. BEN-AKKA | Add TOUCH_DRAW after TOUCH_READ. |
+| 1.9     | 30/11/2026 | Z. BEN-AKKA | Add QSPI_DUMP after QSPI_WRITE: DATA records and CRC-32 (protocol 2.0). |
 ****************************
 */
 
@@ -47,6 +50,7 @@
 
 #include "board.h" // BOARD_LED_LD1, GPIO_IDR
 #include "defines.h"
+#include "dispatch.h" // DispatchDataBegin
 #include "hil_protocol.h"
 #include "lcd_commands.h"
 #include "qspi/qspi.h"
@@ -64,6 +68,7 @@ static const char *QspiId(const CommandArg *args, uint32_t count, Record *result
 static const char *QspiReadCmd(const CommandArg *args, uint32_t count, Record *result);
 static const char *QspiEraseCmd(const CommandArg *args, uint32_t count, Record *result);
 static const char *QspiWriteCmd(const CommandArg *args, uint32_t count, Record *result);
+static const char *QspiDumpCmd(const CommandArg *args, uint32_t count, Record *result);
 
 /// Fixed order: CAPS reports the names in this order.
 static const Command commands[] = {
@@ -75,6 +80,7 @@ static const Command commands[] = {
   {HIL_CMD_QSPI_READ, QspiReadCmd},
   {HIL_CMD_QSPI_ERASE, QspiEraseCmd},
   {HIL_CMD_QSPI_WRITE, QspiWriteCmd},
+  {HIL_CMD_QSPI_DUMP, QspiDumpCmd}, // CAPS: 23 names, pages 8 + 7 + 8 (section 6.3)
   {HIL_CMD_GPIO_CONFIG, GpioConfigCmd},
   {HIL_CMD_LCD_INIT, LcdInitCmd},
   {HIL_CMD_LCD_CLOCK, LcdClockCmd},
@@ -319,6 +325,64 @@ static const char *QspiWriteCmd(const CommandArg *args, uint32_t count, Record *
   }
   status = QspiProgram(addr, data, n, HIL_QSPI_PROGRAM_TIMEOUT_MS);
   return (status == SUCCESS) ? NULL : QspiError(status);
+}
+
+/*!
+\brief  CRC-32 of [N9] over len bytes, continued from crc (start from HIL_CRC32_XOR).
+\details Bit by bit: no table in flash, and 4096 bytes take well under 1 ms at 216 MHz.
+*/
+static uint32_t Crc32Update(uint32_t crc, const uint8_t *bytes, uint32_t len)
+{
+  for (uint32_t i = 0u; i < len; ++i) {
+    crc ^= bytes[i];
+    for (uint32_t bit = 0u; bit < 8u; ++bit) {
+      crc = (crc >> 1) ^ (((crc & 1u) != 0u) ? HIL_CRC32_POLY : 0u);
+    }
+  }
+  return crc;
+}
+
+/*!
+\brief  QSPI_DUMP: len bytes from addr, one DATA record per 32 bytes, then len and crc32.
+\details Every argument is checked before the first DATA (section 6.27).
+*/
+static const char *QspiDumpCmd(const CommandArg *args, uint32_t count, Record *result)
+{
+  const char *addr_text = CommandFindArg(args, count, HIL_KEY_ADDR);
+  const char *len_text = CommandFindArg(args, count, HIL_KEY_LEN);
+  uint32_t crc = HIL_CRC32_XOR;
+  uint32_t addr;
+  uint32_t len;
+  uint32_t n;
+  int status;
+
+  if (count != 2u || addr_text == NULL || len_text == NULL || !RecordParseHex32(addr_text, &addr) ||
+      !RecordParseDec(len_text, HIL_QSPI_DUMP_MAX, &len) || len == 0u) {
+    return HIL_ERR_INVALID_ARGUMENT;
+  }
+  if (addr >= HIL_QSPI_FLASH_SIZE || len > HIL_QSPI_FLASH_SIZE - addr) {
+    return HIL_ERR_INVALID_ARGUMENT; // addr + len beyond the flash, written without overflow
+  }
+  for (uint32_t done = 0u; done < len; done += n) {
+    uint8_t data[HIL_QSPI_DUMP_LINE];
+    Record line;
+
+    n = (len - done < HIL_QSPI_DUMP_LINE) ? len - done : HIL_QSPI_DUMP_LINE;
+    status = QspiRead(addr + done, data, n);
+    if (status != SUCCESS) {
+      return QspiError(status); // RESULT ERR after the DATA already sent (section 6.27)
+    }
+    DispatchDataBegin(&line);
+    RecordAddHex32(&line, HIL_KEY_ADDR, addr + done);
+    RecordAddHexBytes(&line, HIL_KEY_DATA, data, n);
+    if (!RecordSend(&line)) {
+      return HIL_ERR_INTERNAL; // 99 bytes at most: cannot happen
+    }
+    crc = Crc32Update(crc, data, n);
+  }
+  RecordAddDec(result, HIL_KEY_LEN, len);
+  RecordAddHex32(result, HIL_KEY_CRC32, crc ^ HIL_CRC32_XOR);
+  return NULL;
 }
 
 const Command *CommandFind(const char *name)
