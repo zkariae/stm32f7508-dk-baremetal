@@ -10,7 +10,9 @@ Send checks the typed form with Catalog.check and shows the error under the
 faulty field; nothing is sent then. The free form sends "key=value ..." as
 typed, to make the firmware reject a value on purpose; only a token without
 "=" is refused, since a request cannot carry it. requires is a note, never a
-block.
+block. A text field keeps its spaces; the free form shows its hexadecimal.
+A color field is a list of colors.yaml beside a 0x field; the typed text
+wins, the free form shows the hexadecimal.
 
 The pane does not know the session: it posts CommandsPane.Send and the
 application asks for confirmation when effect is set, then sends. The
@@ -19,11 +21,13 @@ ERR, then every result field, whatever the command) or show_failure; the
 last result of each command shows again with its form. No command name is
 written here: everything comes from the catalogue, CAPS and the answers.
 
-Version: 1.0
-Date: 09/11/2026
+Version: 1.2
+Date: 26/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
+  1.1  25/11/2026  Text fields: hint, spaces kept, hexadecimal in the free form.
+  1.2  26/11/2026  Colour fields: a list of colors.yaml beside a 0x field.
 """
 
 import time
@@ -37,7 +41,7 @@ from textual.message import Message
 from textual.widgets import Button, Checkbox, Input, Label, OptionList, Select, Static
 from textual.widgets.option_list import Option
 
-from core.catalog import ArgumentError, Catalog, Entry, EntryStatus, default_text
+from core.catalog import ArgumentError, Catalog, Entry, EntryStatus, default_text, wire_text
 
 MARK_EFFECT = "!"
 
@@ -54,10 +58,12 @@ def hint(arg) -> str:
             text += f", multiple of {params['multiple_of']}"
     elif arg.type == "hexdata":
         text = f"{params['bytes'][0]} to {params['bytes'][1]} bytes, 2 hex digits each"
+    elif arg.type == "text":
+        text = f"{params['bytes'][0]} to {params['bytes'][1]} ASCII characters"
     elif arg.type == "letter":
         text = f"{params['min']} to {params['max']}"
     elif arg.type == "color":
-        text = "RGB565, 0x and 1 to 4 hex digits"
+        text = "or 0x and 1 to 4 hex digits"
     else:
         text = arg.type
     return text if arg.required else f"{text} (optional)"
@@ -248,26 +254,42 @@ class CommandsPane(Horizontal):
             if values is None and command is not None:  # Free form chosen before: start from the defaults
                 values = {arg.name: default_text(arg) for arg in command.args if default_text(arg)}
             values = values or {}
-            line = " ".join(f"{key}={value}" for key, value in values.items())
+            if command is not None:  # As sent: a text may hold spaces and "=", a colour name is its value
+                values = {arg.name: self._wire(arg, values[arg.name]) for arg in command.args if arg.name in values}
+            line =" ".join(f"{key}={value}" for key, value in values.items())
             widgets.append(Horizontal(Label("args"), Input(line, placeholder="key=value ...", id="free-line",
                                                            compact=True), classes="field"))
         else:
             for arg in command.args:
-                widgets.append(Horizontal(Label(arg.name), self._field(arg), classes="field"))
+                widgets.append(Horizontal(Label(arg.name), *self._fields(arg), classes="field"))
                 widgets.append(Static("", id=f"err-{arg.name}", classes="error"))
             if not command.args:
                 widgets.append(Static("No argument"))
         await form.mount_all(widgets)
         self._update_send()
 
-    @staticmethod
-    def _field(arg):
+    def _fields(self, arg) -> list:
+        """Widgets of one argument field; a colour gets the list of colors.yaml and a 0x field."""
         if arg.type == "enum":
             values = arg.params["values"]
             default = arg.default if arg.default in values else values[0]
-            return Select([(value, value) for value in values], value=default, allow_blank=False,
-                          id=f"arg-{arg.name}", compact=True)
-        return Input(default_text(arg), placeholder=hint(arg), id=f"arg-{arg.name}", compact=True)
+            return [Select([(value, value) for value in values], value=default, allow_blank=False,
+                           id=f"arg-{arg.name}", compact=True)]
+        if arg.type == "color":
+            colors = self.catalog.colors
+            default = default_text(arg)  # 0x and 4 digits, or "" without default
+            listed = next((color.name for color in colors if default and color.value == default.upper().replace("0X", "0x")),
+                          None)
+            return [Select([(", ".join([color.name, *color.aliases]), color.name) for color in colors],
+                           value=listed or Select.NULL, allow_blank=True, id=f"pick-{arg.name}", compact=True),
+                    Input("" if listed else default, placeholder=hint(arg), id=f"arg-{arg.name}", compact=True)]
+        return [Input(default_text(arg), placeholder=hint(arg), id=f"arg-{arg.name}", compact=True)]
+
+    def _wire(self, arg, text: str) -> str:
+        """The text as the free form shows it: a text in hexadecimal, a colour name as its value."""
+        if arg.type == "color":
+            return self.catalog.color_value(text) or text
+        return wire_text(arg, text)
 
     def _typed_values(self) -> dict:
         """Texts of the typed fields shown now, empty ones left out."""
@@ -278,7 +300,12 @@ class CommandsPane(Horizontal):
             found = self.query(f"#arg-{arg.name}")
             if not found:
                 continue
-            value = str(found.first().value).strip()
+            value = str(found.first().value)
+            if arg.type != "text":  # The spaces of a text are characters to send
+                value = value.strip()
+            if not value and arg.type == "color":  # Nothing typed: the colour chosen in the list, if any
+                picked = self.query_one(f"#pick-{arg.name}", Select).value
+                value = "" if picked is Select.NULL else str(picked)  # NULL: the blank line, no colour
             if value:
                 values[arg.name] = value
         return values
