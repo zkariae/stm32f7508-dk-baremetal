@@ -5,12 +5,13 @@
 \brief      HIL firmware-to-host protocol specification.
 
 \author     Z. BEN-AKKA
-\version    1.16
-\date       26/11/2026
+\version    1.17
+\date       30/11/2026
 
 \details
   Specifies the HIL host-firmware serial interface, including record syntax,
-  version compatibility, HELLO, CAPS, LED, QSPI, GPIO, LCD and touch commands, reset reporting, error handling,
+  version compatibility, multi-line responses (DATA records), HELLO, CAPS,
+  LED, QSPI, GPIO, LCD and touch commands, reset reporting, error handling,
   transaction timeouts, and session recovery. The document revision is
   independent of the wire protocol and firmware versions.
 
@@ -34,6 +35,7 @@
 | 1.14    | 25/11/2026 | Z. BEN-AKKA | Specify LCD_TEXT (section 6.25); protocol 1.5. |
 | 1.15    | 26/11/2026 | Z. BEN-AKKA | Specify TOUCH_DRAW (section 6.26); protocol 1.6. |
 | 1.16    | 26/11/2026 | Z. BEN-AKKA | TOUCH_DRAW is a drawing mode, started and stopped (section 6.26); protocol 1.6. |
+| 1.17    | 30/11/2026 | Z. BEN-AKKA | Specify the DATA record and QSPI_DUMP (section 6.27); protocol 2.0. |
 ****************************
 -->
 
@@ -52,8 +54,8 @@ the STM32F7508-DK HIL bench firmware. It specifies:
 - timeouts and recovery.
 
 
-The command set of protocol 1.6 contains `HELLO`, `CAPS`, `LED_SET`,
-`LED_GET`, `QSPI_ID`, `QSPI_READ`, `QSPI_ERASE`, `QSPI_WRITE`, `GPIO_CONFIG`,
+The command set of protocol 2.0 contains `HELLO`, `CAPS`, `LED_SET`,
+`LED_GET`, `QSPI_ID`, `QSPI_READ`, `QSPI_ERASE`, `QSPI_WRITE`, `QSPI_DUMP`, `GPIO_CONFIG`,
 `LCD_INIT`, `LCD_CLOCK`, `LCD_TIMING`, `LCD_LAYER`, `LCD_SCAN`, `LCD_FILL`,
 `LCD_PIXEL`, `LCD_CIRCLE`, `LCD_LINE`, `LCD_TEXT`, `TOUCH_ID`, `TOUCH_READ`
 and `TOUCH_DRAW`. Additional commands SHALL be specified in section 6 before either
@@ -123,8 +125,8 @@ Each record SHALL have the following form:
   NOT send leading or trailing spaces. On reception, an endpoint SHALL
   accept one or more spaces between tokens and SHALL ignore leading and
   trailing spaces.
-- Protocol version 1.x does not support quoting, escape sequences, or binary
-  payloads.
+- Protocol version 2.x does not support quoting, escape sequences, or binary
+  payloads; bytes are sent in hexadecimal (see section 6.6).
 
 Only records defined by this specification SHALL be sent on the protocol
 link. Debug or other non-protocol output SHALL NOT be sent on it.
@@ -161,7 +163,7 @@ This document uses three independent version identifiers:
 | Protocol version | `proto` field of the readiness banner | Identifies the wire protocol implemented by the firmware. |
 | Firmware version | `fw` field of the readiness banner | Identifies the firmware image. |
 
-This revision of the document specifies protocol version **1.6**. A document
+This revision of the document specifies protocol version **2.0**. A document
 revision MAY change without changing the protocol version, for example to
 clarify wording.
 
@@ -188,6 +190,10 @@ backward-compatible addition, limited to:
 - a new optional argument for an existing command;
 - a new result field;
 - a new error code.
+
+> **Note (informative):** Protocol 2.0 differs from protocol 1.6 only by the
+> `DATA` record (see section 5.2.1), a new record type, and by the
+> `QSPI_DUMP` command that sends it (see section 6.27).
 
 ### 3.3 Compatibility rules
 
@@ -365,6 +371,25 @@ END id=<id>
   missing `command`, a duplicate key, or an argument token without =) SHALL receive a
   correlated `RESULT` with `status=ERR code=BAD_REQUEST`.
 
+Before `RESULT`, the firmware MAY send zero or more `DATA` records, only for
+a command whose definition in section 6 specifies them:
+
+```text
+DATA id=<id> [<key>=<value> ...]
+RESULT id=<id> status=OK [<key>=<value> ...]
+END id=<id>
+```
+
+- `id` SHALL be the first field of `DATA` and SHALL carry the request ID
+  unchanged.
+- `id`, `status`, and `code` are reserved keys and SHALL NOT be used as data
+  field keys. Each data field key SHALL appear at most once in a record.
+- The firmware SHALL NOT send a `DATA` record after `RESULT`.
+- A command whose definition does not specify `DATA` records SHALL NOT send
+  any.
+- `RESULT` MAY report `status=ERR` after `DATA` records, when the command
+  fails after it has started to send them.
+
 A `READY` record received while a transaction is outstanding SHALL be
 handled as defined in section 4.3, not as a protocol failure.
 
@@ -386,9 +411,11 @@ discard the offending line and SHALL NOT execute any command from it.
 
 #### 5.2.3 Host validation
 
-The host SHALL consider a transaction complete only after it has received a
-valid `RESULT` and then a valid `END`, both carrying the ID of the outstanding
-request, before the response timeout (see section 8.1).
+The host SHALL consider a transaction complete only after it has received
+zero or more valid `DATA` records, then a valid `RESULT` and then a valid
+`END`, all carrying the ID of the outstanding request, before the response
+timeout (see section 8.1). The host SHALL pass the `DATA` records to the test
+in the order received.
 
 The host SHALL classify the transaction as a protocol failure if any of the
 following occurs while it is outstanding:
@@ -396,6 +423,7 @@ following occurs while it is outstanding:
 - a record with an ID other than the outstanding ID;
 - a record that does not conform to this section;
 - a second `RESULT`, or an `END` received before `RESULT`;
+- a `DATA` record received after `RESULT`;
 - an `ERROR` record;
 - the response timeout expiring before `END` is received.
 
@@ -413,6 +441,7 @@ information before either endpoint implements it:
 |:--|:--|
 | Arguments | Key, value format, and range of each argument; whether it is required or optional. |
 | Success result | Key and value format of each result field. |
+| Data records | Key and value format of each `DATA` field, and the number of records, if the command sends any (see section 5.2.1). |
 | Error codes | The `code` values that the command can return, with their meaning for this command. |
 | Timeout | Maximum time from the end of the request transmission to the reception of `END`. |
 | Side effects | Hardware or firmware state changed by the command, if any. |
@@ -514,20 +543,21 @@ RESULT id=2 status=OK total=8 start=0 names=HELLO,CAPS,LED_SET,LED_GET,QSPI_ID,Q
 END id=2
 ```
 
-Example (informative), with three pages, for the twenty-two commands of
-protocol 1.6. The second page stops before `LCD_PIXEL`: the room for
+Example (informative), with three pages, for the twenty-three commands of
+protocol 2.0. The second page stops before `LCD_FILL`: the room for
 ` next=15` must remain. The pages are the same for every request id, up to
-`id=65535` (126 bytes for the longest line):
+`id=65535`; the third page is then 128 bytes long, the maximum of section
+2.2:
 
 ```text
 CMD id=2 command=CAPS
-RESULT id=2 status=OK total=22 start=0 names=HELLO,CAPS,LED_SET,LED_GET,QSPI_ID,QSPI_READ,QSPI_ERASE,QSPI_WRITE next=8
+RESULT id=2 status=OK total=23 start=0 names=HELLO,CAPS,LED_SET,LED_GET,QSPI_ID,QSPI_READ,QSPI_ERASE,QSPI_WRITE next=8
 END id=2
 CMD id=3 command=CAPS start=8
-RESULT id=3 status=OK total=22 start=8 names=GPIO_CONFIG,LCD_INIT,LCD_CLOCK,LCD_TIMING,LCD_LAYER,LCD_SCAN,LCD_FILL next=15
+RESULT id=3 status=OK total=23 start=8 names=QSPI_DUMP,GPIO_CONFIG,LCD_INIT,LCD_CLOCK,LCD_TIMING,LCD_LAYER,LCD_SCAN next=15
 END id=3
 CMD id=4 command=CAPS start=15
-RESULT id=4 status=OK total=22 start=15 names=LCD_PIXEL,LCD_CIRCLE,LCD_LINE,LCD_TEXT,TOUCH_ID,TOUCH_READ,TOUCH_DRAW
+RESULT id=4 status=OK total=23 start=15 names=LCD_FILL,LCD_PIXEL,LCD_CIRCLE,LCD_LINE,LCD_TEXT,TOUCH_ID,TOUCH_READ,TOUCH_DRAW
 END id=4
 ```
 
@@ -585,9 +615,10 @@ END id=4
 
 ### 6.6 QSPI commands
 
-`QSPI_ID`, `QSPI_READ`, `QSPI_ERASE` and `QSPI_WRITE` access the 16 MB
-N25Q128A serial NOR flash of the board through the QUADSPI interface in
-indirect mode [N4] [N5]. The following rules apply to the four commands.
+`QSPI_ID`, `QSPI_READ`, `QSPI_ERASE`, `QSPI_WRITE` and `QSPI_DUMP` (section
+6.27) access the 16 MB N25Q128A serial NOR flash of the board through the
+QUADSPI interface in indirect mode [N4] [N5]. The following rules apply to
+the five commands.
 
 | Item | Rule |
 |:--|:--|
@@ -1251,10 +1282,69 @@ RESULT id=24 status=OK points=212 strokes=3 errors=0
 END id=24
 ```
 
-### 6.27 Future commands (informative)
+### 6.27 `QSPI_DUMP`
+
+`QSPI_DUMP` reads up to 4096 bytes from the flash in one request and sends
+them in `DATA` records (see section 5.2.1), 32 bytes per record.
+
+| Item | Specification |
+|:--|:--|
+| Arguments | `addr` (required): first byte, as defined in section 6.6. `len` (required): number of bytes, unsigned decimal integer from 1 to 4096. |
+| Data records | ⌈`len` / 32⌉ records, in increasing address order, without gap: `addr=0x<8 hexadecimal digits>` `data=<hexadecimal digits>`. |
+| Success result | `len=<decimal>` `crc32=0x<8 hexadecimal digits>` |
+| Error codes | `INVALID_ARGUMENT` if an argument is missing, malformed or out of range, if `addr + len` exceeds `0x01000000`, or if any other argument is present. `DEVICE_TIMEOUT` if the flash does not answer. `BAD_REQUEST` as defined in section 5.2.1. |
+| Timeout | 2 s. |
+| Side effects | None. |
+
+Data fields:
+
+| Field | Value |
+|:--|:--|
+| `addr` | Address in the flash of the first byte of the record, as defined in section 6.6, with 8 digits. |
+| `data` | The bytes from `addr`, as defined in section 6.6: 32 bytes, except in the last record, which holds the remaining 1 to 32 bytes. |
+
+Result fields:
+
+| Field | Value |
+|:--|:--|
+| `len` | Number of bytes sent in the `DATA` records: the requested `len`. |
+| `crc32` | CRC-32 of [N9] of these bytes, in address order. |
+
+Firmware requirements:
+
+- The firmware SHALL check every argument before it sends the first `DATA`
+  record: a request rejected with `INVALID_ARGUMENT` has no `DATA` record.
+- If the flash does not answer after some `DATA` records have been sent, the
+  firmware SHALL send `RESULT` with `status=ERR code=DEVICE_TIMEOUT`, then
+  `END`.
+
+Host requirements:
+
+- The host SHALL check that the records follow each other from `addr`, that
+  their bytes add up to `len`, and that `crc32` matches them.
+- The host SHALL NOT use the bytes of a transaction that ends with
+  `status=ERR` as a dump of the zone.
+
+Sizing (informative): the longest `DATA` record, at `id=65535`, is 99 bytes.
+A dump of 4096 bytes sends 128 records, about 12.9 KB with their
+terminators, in about 1.12 s at 115200 baud: within the 2 s timeout. The
+`TOUCH_DRAW` mode (section 6.26) is not served during a dump; the host sends
+no byte before `END`, so section 8.2 is met.
+
+Example (informative), 40 bytes of an erased block:
+
+```text
+CMD id=7 command=QSPI_DUMP addr=0x00FF0000 len=40
+DATA id=7 addr=0x00FF0000 data=FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+DATA id=7 addr=0x00FF0020 data=FFFFFFFFFFFFFFFF
+RESULT id=7 status=OK len=40 crc32=0x8CD04C73
+END id=7
+```
+
+### 6.28 Future commands (informative)
 
 The following example shows how a future peripheral command would use the
-same envelope. `SDRAM_TEST` is not part of protocol version 1.6 and SHALL
+same envelope. `SDRAM_TEST` is not part of protocol version 2.0 and SHALL
 NOT be implemented until it is specified according to section 6.1.
 
 ```text
@@ -1427,6 +1517,7 @@ a reference is dated, only the cited edition applies.
 | [N6] | STMicroelectronics, *STM32F750x8 datasheet*, alternate function mapping table. <https://www.st.com/resource/en/datasheet/stm32f750n8.pdf> | Expected alternate function of each LCD pin, checked with `GPIO_CONFIG` (section 6.11). |
 | [N7] | FocalTech, *FT5336GQQ capacitive touch panel controller* datasheet, version 0.6. | Time from reset to the first access, at least 200 ms (Table 3-5), and SCL frequency range (Table 2-2) (section 6.20). |
 | [N8] | STMicroelectronics, *stm32-ft5336* BSP component, commit `8edacf0` (the one used by STM32CubeF7). <https://github.com/STMicroelectronics/stm32-ft5336> | Registers of the FT5336: chip identifier `0xA8` = `0x51`, `TD_STATUS` `0x02` and first point `0x03` to `0x06` (sections 6.21 and 6.22); a `TD_STATUS` count above 5 read as no touch, in `ft5336_TS_DetectTouch` (section 6.20). The FocalTech datasheet has no register map. |
+| [N9] | IETF, *GZIP file format specification version 4.3*, RFC 1952, May 1996, section 8. <https://www.rfc-editor.org/rfc/rfc1952> | CRC-32 of `QSPI_DUMP`: reflected polynomial `0xEDB88320`, initial value and final XOR `0xFFFFFFFF`, in the sample code of the section; the CRC of `zlib.crc32` (section 6.27). |
 
 ### 9.2 Informative references
 
