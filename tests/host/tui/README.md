@@ -5,8 +5,8 @@
 \brief      HIL bench TUI: frozen criteria, architecture and phase E plan.
 
 \author     Z. BEN-AKKA
-\version    1.4
-\date       27/11/2026
+\version    1.5
+\date       01/12/2026
 
 \details
   Reference document of the terminal interface that drives the HIL bench
@@ -23,6 +23,7 @@
 | 1.2     | 23/11/2026 | Z. BEN-AKKA | Add the run options and the operator instructions. |
 | 1.3     | 25/11/2026 | Z. BEN-AKKA | Add the text argument type. |
 | 1.4     | 27/11/2026 | Z. BEN-AKKA | Add the colour names of the color argument type. |
+| 1.5     | 01/12/2026 | Z. BEN-AKKA | Protocol 2.0: no fixed protocol version; DATA records of a response. |
 ****************************
 -->
 
@@ -38,7 +39,8 @@ reports) is `hil_tui.md`.
 
 The tool reuses `SerialAdapter`, `Board` and `Programmer` from
 `tests/host/hil/adapters/`. It changes neither the firmware nor the protocol
-1.3, and pytest, `ci/scripts/hil.sh` and Jenkins keep running without it.
+(`tests/protocol.md`), and pytest, `ci/scripts/hil.sh` and Jenkins keep
+running without it.
 
 Phase E delivers one version, `v0.5.0`, built step by step: every sub-step
 adds to the same tool, and the tag is set once all the criteria are met.
@@ -155,6 +157,11 @@ as its value. The typed form shows the colours of that file in a list beside a
 over the list, and the blank line sends no colour. The free form shows the
 value. In a scenario, `args` may hold a name too, while `expect` is compared
 with the text of the response and stays `0x` and 4 digits.
+
+A response may carry `DATA` records before its `RESULT` (protocol 2.0, for
+example `QSPI_DUMP`). The result pane shows the `RESULT` fields only, such as
+`len` and `crc32`; the `DATA` lines are read in the UART monitor. To keep the
+bytes in a file, use `tests/host/qspi_dump/qspi_dump.py`.
 
 ### 4.3 Runs
 

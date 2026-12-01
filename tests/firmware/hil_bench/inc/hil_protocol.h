@@ -5,8 +5,8 @@
 \brief      Minimal HIL protocol constants for the bench firmware.
 
 \author     Z. BEN-AKKA
-\version    1.13
-\date       26/11/2026
+\version    1.14
+\date       30/11/2026
 
 \details
   Defines the fixed UART, record, key and readiness-banner values shared by
@@ -30,6 +30,7 @@
 | 1.11    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW limits; fw 1.6.0. |
 | 1.12    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW states, counter keys and poll period. |
 | 1.13    | 26/11/2026 | Z. BEN-AKKA | Protocol 1.6: TOUCH_DRAW command name. |
+| 1.14    | 30/11/2026 | Z. BEN-AKKA | Protocol 2.0: DATA record, QSPI_DUMP name, keys and limits, CRC-32; fw 2.0.0. |
 ****************************
 */
 
@@ -42,9 +43,9 @@
 #define HIL_UART_BAUDRATE 115200u
 
 /* ---- Protocol version (section 3) -------------------------------------- */
-#define HIL_PROTO_VERSION_MAJOR 1u
-#define HIL_PROTO_VERSION_MINOR 6u
-#define HIL_PROTO_VERSION_STR   "1.6"
+#define HIL_PROTO_VERSION_MAJOR 2u
+#define HIL_PROTO_VERSION_MINOR 0u
+#define HIL_PROTO_VERSION_STR   "2.0"
 
 /* ---- Line framing (section 2.2) ---------------------------------------- */
 /** Maximum line length in bytes, excluding the terminator. */
@@ -60,6 +61,7 @@
 #define HIL_REC_RESULT "RESULT"
 #define HIL_REC_END    "END"
 #define HIL_REC_ERROR  "ERROR"
+#define HIL_REC_DATA   "DATA"
 
 /* ---- Reserved keys (sections 5.1, 5.2.1, and 7.1) ---------------------- */
 #define HIL_KEY_ID      "id"
@@ -88,11 +90,12 @@
 #define HIL_LED_OFF    "off"
 #define HIL_LED_TOGGLE "toggle"
 
-/* ---- QSPI keys and limits (sections 6.6 to 6.10) ----------------------- */
+/* ---- QSPI keys and limits (sections 6.6 to 6.10 and 6.27) -------------- */
 #define HIL_KEY_JEDEC_ID "jedec_id"
 #define HIL_KEY_ADDR     "addr"
 #define HIL_KEY_LEN      "len"
 #define HIL_KEY_DATA     "data"
+#define HIL_KEY_CRC32    "crc32"
 /** Most data bytes in one QSPI_READ or QSPI_WRITE. */
 #define HIL_QSPI_DATA_MAX   32u
 /** Flash size: addr + len must not exceed it. */
@@ -105,6 +108,13 @@
 /** Internal wait limits of QSPI_ERASE and QSPI_WRITE. */
 #define HIL_QSPI_ERASE_TIMEOUT_MS   1000u
 #define HIL_QSPI_PROGRAM_TIMEOUT_MS 100u
+/** Most bytes in one QSPI_DUMP. */
+#define HIL_QSPI_DUMP_MAX  4096u
+/** Bytes in each DATA record of QSPI_DUMP but the last. */
+#define HIL_QSPI_DUMP_LINE 32u
+/** CRC-32 of [N9], RFC 1952 section 8: reflected polynomial, initial value and final XOR. */
+#define HIL_CRC32_POLY 0xEDB88320u
+#define HIL_CRC32_XOR  0xFFFFFFFFu
 
 /* ---- GPIO_CONFIG keys and limits (section 6.11) ------------------------ */
 #define HIL_KEY_PORT        "port"
@@ -198,6 +208,7 @@
 #define HIL_CMD_QSPI_READ    "QSPI_READ"
 #define HIL_CMD_QSPI_ERASE   "QSPI_ERASE"
 #define HIL_CMD_QSPI_WRITE   "QSPI_WRITE"
+#define HIL_CMD_QSPI_DUMP    "QSPI_DUMP"
 #define HIL_CMD_GPIO_CONFIG  "GPIO_CONFIG"
 #define HIL_CMD_LCD_INIT     "LCD_INIT"
 #define HIL_CMD_LCD_CLOCK    "LCD_CLOCK"
@@ -240,7 +251,7 @@
 #define HIL_FW_NAME         "hil-bench"
 
 /* Readiness banner values (protocol section 4.1). */
-#define HIL_FW_VERSION      "1.6.0"
+#define HIL_FW_VERSION      "2.0.0"
 #define HIL_RESET_UNKNOWN   "unknown"
 
 #endif /* HIL_PROTOCOL_H */
