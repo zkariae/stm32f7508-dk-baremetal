@@ -25,8 +25,8 @@ or catalogue.
 Not tested here: the real port and board (E16), the make targets, and the
 rendering in a real terminal (the VS Code key capture was checked by hand).
 
-Version: 1.4
-Date: 26/11/2026
+Version: 1.5
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -34,6 +34,7 @@ History:
   1.2  16/11/2026  CAPS pages limited by the 128 byte line, as hil-bench: 8 names and next=16 passed it.
   1.3  25/11/2026  Add the text field tests.
   1.4  26/11/2026  Add the colour list tests.
+  1.5  01/12/2026  Fake firmware at protocol 2.0.
 """
 
 import asyncio
@@ -58,7 +59,7 @@ pytestmark = pytest.mark.ui
 
 CATALOG = load()
 NAMES = CATALOG.names()
-BANNER = b"READY name=hil-bench fw=1.3.0 proto=1.3 build=abc1234 reset=PIN reset_flags=0x04000000\r\n"
+BANNER = b"READY name=hil-bench fw=2.0.0 proto=2.0 build=abc1234 reset=PIN reset_flags=0x04000000\r\n"
 SW_BANNER = BANNER.replace(b"reset=PIN reset_flags=0x04000000", b"reset=SW reset_flags=0x14000000")
 CAPS_PAGE = 8  # Names per CAPS page at most; the line length decides first, as in hil-bench
 LINE_MAX_LEN = 128  # Bytes of a line without its terminator (tests/protocol.md section 2.2)
@@ -113,7 +114,7 @@ class Rig:
         tokens = dict(token.split("=", 1) for token in line.split()[1:])
         request_id, command = tokens.pop("id"), tokens.pop("command")
         if command == "HELLO":
-            body = "status=OK name=hil-bench proto=1.3 fw=1.3.0 build=abc1234"
+            body = "status=OK name=hil-bench proto=2.0 fw=2.0.0 build=abc1234"
         elif command == "CAPS":
             body = self.caps_page(request_id, int(tokens.get("start", "0")))
         elif "bad" in tokens.values():

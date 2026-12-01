@@ -4,14 +4,14 @@
 # \brief      HIL command catalogue: arguments, defaults and effects of each command.
 #
 # \author     Z. BEN-AKKA
-# \version    1.6
-# \date       27/11/2026
+# \version    1.7
+# \date       30/11/2026
 #
 # \details
 #   CAPS gives the command names only; this catalogue tells how to ask for
 #   each command, so the TUI builds its forms from data (tests/host/tui/
 #   README.md section 4.2). Source: tests/protocol.md section 6, not the
-#   firmware. The order follows the CAPS list of protocol 1.6.
+#   firmware. The order follows the CAPS list of protocol 2.0.
 #
 #   Entry fields:
 #     group     Display group.
@@ -32,7 +32,7 @@
 #     color     RGB565, 0x and 1 to 4 digits (section 6.12), or a name or
 #               alias of colors.yaml, sent as its value; default in 0x.
 #
-#   Checks between arguments (QSPI_READ addr + len, QSPI_WRITE page) stay
+#   Checks between arguments (QSPI_READ and QSPI_DUMP addr + len, QSPI_WRITE page) stay
 #   with the firmware, which answers INVALID_ARGUMENT. Timeouts come from
 #   bench.yaml. The defaults are safe on the board: QSPI writes stay in the
 #   test area and writing FF changes no bit.
@@ -47,6 +47,7 @@
 # | 1.4     | 25/11/2026 | Z. BEN-AKKA | Add LCD_TEXT and the text type (protocol 1.5). |
 # | 1.5     | 26/11/2026 | Z. BEN-AKKA | Add the TOUCH_DRAW drawing mode (protocol 1.6). |
 # | 1.6     | 27/11/2026 | Z. BEN-AKKA | Describe the colour names of the color type. |
+# | 1.7     | 30/11/2026 | Z. BEN-AKKA | Add QSPI_DUMP (protocol 2.0). |
 # ****************************
 
 schema_version: 1
@@ -109,6 +110,14 @@ commands:
     args:
       addr: {type: hex, digits: [1, 8], min: 0x00FF0000, max: 0x00FFFFFF, default: 0x00FF0000}
       data: {type: hexdata, bytes: [1, 32], default: "FF"}
+
+  QSPI_DUMP:
+    group: QSPI
+    summary: Read 1 to 4096 bytes of the flash, sent as DATA lines of 32 bytes
+    spec: "6.27"
+    args:
+      addr: {type: hex, digits: [1, 8], min: 0x00000000, max: 0x00FFFFFF, default: 0x00FF0000}
+      len: {type: int, min: 1, max: 4096, default: 256}
 
   GPIO_CONFIG:
     group: GPIO
