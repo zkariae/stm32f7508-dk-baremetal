@@ -7,11 +7,12 @@ answer, which read_until() then gives back. firmware() is the responder of a
 conforming hil-bench firmware; a test passes its own responder to make the
 firmware misbehave.
 
-Version: 1.0
-Date: 27/10/2026
+Version: 1.1
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  27/10/2026  Initial version.
+  1.1  01/12/2026  HELLO of a protocol 2.0 firmware.
 """
 
 import time
@@ -65,7 +66,7 @@ def firmware(build: str = "abc1234"):
         request_id = tokens[1].split("=")[1]
         command = tokens[2].split("=")[1]
         if command == "HELLO":
-            body = f"RESULT id={request_id} status=OK name=hil-bench proto=1.0 fw=1.0.0 build={build}"
+            body = f"RESULT id={request_id} status=OK name=hil-bench proto=2.0 fw=2.0.0 build={build}"
         elif command == "CAPS":
             body = f"RESULT id={request_id} status=OK total=2 start=0 names=HELLO,CAPS"
         else:
