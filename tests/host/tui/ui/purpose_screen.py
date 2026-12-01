@@ -11,11 +11,12 @@ Every text is written as Rich Text, never as markup, so received bytes such
 as [FE] show as they are. The list scrolls with the arrow keys. The window
 closes with Close, Escape or Enter, and returns None.
 
-Version: 1.0
+Version: 1.1
 Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  01/12/2026  Initial version.
+  1.1  01/12/2026  The list takes at most 70% of the height: Close stays on screen at 80x24.
 """
 
 from rich.table import Table
@@ -41,7 +42,7 @@ class PurposeScreen(ModalScreen[None]):
     }
     PurposeScreen #heading { text-style: bold; }
     PurposeScreen #file-error { color: $error; height: auto; }
-    PurposeScreen #entries { height: auto; max-height: 30; }
+    PurposeScreen #entries { height: auto; max-height: 70vh; }  /* Close stays on screen at 80x24 */
     PurposeScreen .entry { height: auto; margin-top: 1; }
     PurposeScreen #buttons { height: auto; margin-top: 1; align-horizontal: right; }
     """
