@@ -15,11 +15,12 @@ They read /proc, so they run on Linux only.
 Not tested here: the real board, the make targets and a real USB unplug
 (checked by hand on the board in E9), and the TUI display.
 
-Version: 1.0
-Date: 09/11/2026
+Version: 1.1
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
+  1.1  01/12/2026  Fake firmware at protocol 2.0; the other major is the 1.6 of v0.7.0.
 """
 
 import copy
@@ -37,8 +38,8 @@ from adapters.serial_adapter import HOLDER_MAX_LEN, PortBusy, SerialAdapter, por
 from core.session import Session, SessionError, State, load_bench
 from unit.hil_fake import FakePort, firmware
 
-BANNER = b"READY name=hil-bench fw=1.0.0 proto=1.0 build=abc1234 reset=PIN reset_flags=0x04000000\r\n"
-OTHER_MAJOR = BANNER.replace(b"proto=1.0", b"proto=2.0")
+BANNER = b"READY name=hil-bench fw=2.0.0 proto=2.0 build=abc1234 reset=PIN reset_flags=0x04000000\r\n"
+OTHER_MAJOR = BANNER.replace(b"proto=2.0", b"proto=1.6")  # The hil-bench of v0.7.0
 EVENT_WAIT = 3.0  # Seconds a test waits for one event
 LINUX = sys.platform.startswith("linux")
 RX_CHECK = Path(__file__).resolve().parents[2] / "rx_check" / "uart_rx_check.py"
@@ -199,7 +200,7 @@ def test_send_ok(rig):
     rig.session.send("HELLO")
     event = rig.wait(State.CONNECTED, "response")
     assert event.data["response"].ok
-    assert event.text == "HELLO status=OK name=hil-bench proto=1.0 fw=1.0.0 build=abc1234"
+    assert event.text == "HELLO status=OK name=hil-bench proto=2.0 fw=2.0.0 build=abc1234"
 
 
 def test_send_err_keeps_the_session(rig):
