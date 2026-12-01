@@ -12,11 +12,12 @@ Implements the host side of protocol.md sections 3.4, 4, 5.1, 6.2, 6.3 and 8.3:
 - capabilities(): every CAPS page, with the checks of section 6.3;
 - recover(): the recovery procedure of section 8.3.
 
-Version: 1.0
-Date: 26/10/2026
+Version: 1.1
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  26/10/2026  Initial version.
+  1.1  01/12/2026  Protocol 2.0: the host supports major 2 (DATA records).
 """
 
 import logging
@@ -28,7 +29,7 @@ from adapters.outcomes import (BuildMismatch, FunctionalError, IncompatibleProto
                                StartupFailure, UnsupportedCommand)
 from adapters.serial_adapter import ID_MAX, ID_MIN, RecordError, Response, parse_record
 
-SUPPORTED_MAJOR = 1  # Protocol major version this host implements (section 3.4)
+SUPPORTED_MAJOR = 2  # Protocol major version this host implements (section 3.4)
 REQUIRED_COMMANDS = ("HELLO", "CAPS")  # Every conforming firmware has them (sections 6.2 and 6.3)
 HELLO_FIELDS = ("name", "proto", "fw", "build")
 
