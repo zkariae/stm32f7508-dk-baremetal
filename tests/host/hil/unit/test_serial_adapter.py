@@ -2,28 +2,34 @@
 
 No board: the fake firmware answers right or wrong on purpose, and each test
 checks that the adapter accepts a conforming record and raises the outcome of
-protocol.md section 7.3 for each violation of sections 2, 4.3 and 5. The
-lower-level calls of the conformance tests (send_raw, send_at_baud,
-read_records, take_id, read_response) are checked too.
+protocol.md section 7.3 for each violation of sections 2, 4.3 and 5, DATA
+records included (protocol 2.0). The lower-level calls of the conformance
+tests (send_raw, send_at_baud, read_records, take_id, read_response) are
+checked too.
 
-Version: 1.0
-Date: 27/10/2026
+Not tested here: the content of the DATA records (addresses that follow, len,
+crc32), checked by the QSPI_DUMP tests and the dump tool.
+
+Version: 1.1
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  27/10/2026  Initial version.
+  1.1  01/12/2026  Banner at protocol 2.0; DATA records before RESULT.
 """
 
 import time
+import zlib
 
 import pytest
 
 from adapters.outcomes import ProtocolFailure, UnexpectedReset
 from adapters.serial_adapter import RecordError, SerialAdapter, SessionExhausted, format_request, parse_record
-from unit.hil_fake import FakePort, firmware
+from unit.hil_fake import FakePort, firmware, flash_bytes
 
 pytestmark = pytest.mark.unit
 
-BANNER = "READY name=hil-bench fw=1.0.0 proto=1.0 build=abc1234 reset=PIN reset_flags=0x04000000"
+BANNER = "READY name=hil-bench fw=2.0.0 proto=2.0 build=abc1234 reset=PIN reset_flags=0x04000000"
 
 
 def adapter(responder=None, timeout=0.3) -> SerialAdapter:
@@ -120,10 +126,44 @@ def test_blank_lines_ignored():
     ((), "no END"),
     (("HELLO x=1",), "unexpected HELLO"),
     (("RESULT id=1 status=OK bad",), "invalid record"),
+    (("RESULT id=1 status=OK", "DATA id=1 a=1", "END id=1"), "DATA after RESULT"),
+    (("DATA id=2 a=1", "RESULT id=1 status=OK", "END id=1"), "DATA id differs"),
+    (("DATA a=1 id=1", "RESULT id=1 status=OK", "END id=1"), "DATA does not start with id"),
+    (("DATA id=1 status=OK", "RESULT id=1 status=OK", "END id=1"), "reserved key as a data field"),
 ])
 def test_protocol_failures(lines, message):
     with pytest.raises(ProtocolFailure, match=message):
         adapter(reply(*lines), timeout=0.2).transaction("HELLO")
+
+
+# DATA records: protocol 2.0, section 5.2.1
+
+def test_data_records_in_order():
+    response = adapter(reply("DATA id=1 addr=0x00FF0000 data=AA", "DATA id=1 addr=0x00FF0020 data=BB",
+                             "RESULT id=1 status=OK len=2 crc32=0x01234567", "END id=1")).transaction("QSPI_DUMP")
+    assert response.data == ({"addr": "0x00FF0000", "data": "AA"}, {"addr": "0x00FF0020", "data": "BB"})
+    assert response.fields == {"len": "2", "crc32": "0x01234567"}
+
+
+def test_no_data_gives_an_empty_tuple():
+    assert adapter(firmware()).transaction("HELLO").data == ()
+
+
+def test_err_after_data_keeps_the_records():
+    response = adapter(reply("DATA id=1 addr=0x00FF0000 data=AA", "RESULT id=1 status=ERR code=DEVICE_TIMEOUT",
+                             "END id=1")).transaction("QSPI_DUMP")
+    assert not response.ok
+    assert response.code == "DEVICE_TIMEOUT"
+    assert response.data == ({"addr": "0x00FF0000", "data": "AA"},)
+
+
+def test_qspi_dump_on_the_fake_flash():
+    link = adapter(firmware(commands=("HELLO", "CAPS", "QSPI_DUMP")))
+    response = link.transaction("QSPI_DUMP", {"addr": "0x00FF0000", "len": 40})
+    got = b"".join(bytes.fromhex(record["data"]) for record in response.data)
+    assert [record["addr"] for record in response.data] == ["0x00FF0000", "0x00FF0020"]
+    assert got == flash_bytes(0x00FF0000, 40)
+    assert response.fields == {"len": "40", "crc32": f"0x{zlib.crc32(got):08X}"}
 
 
 def test_ready_is_unexpected_reset():
