@@ -5,8 +5,8 @@
 \brief      HIL bench TUI: frozen criteria, architecture and phase E plan.
 
 \author     Z. BEN-AKKA
-\version    1.4
-\date       27/11/2026
+\version    1.6
+\date       02/12/2026
 
 \details
   Reference document of the terminal interface that drives the HIL bench
@@ -23,6 +23,8 @@
 | 1.2     | 23/11/2026 | Z. BEN-AKKA | Add the run options and the operator instructions. |
 | 1.3     | 25/11/2026 | Z. BEN-AKKA | Add the text argument type. |
 | 1.4     | 27/11/2026 | Z. BEN-AKKA | Add the colour names of the color argument type. |
+| 1.5     | 01/12/2026 | Z. BEN-AKKA | Protocol 2.0: no fixed protocol version; DATA records of a response. |
+| 1.6     | 02/12/2026 | Z. BEN-AKKA | Add the purposes of T1–T8 and the two views of the monitor. |
 ****************************
 -->
 
@@ -38,7 +40,8 @@ reports) is `hil_tui.md`.
 
 The tool reuses `SerialAdapter`, `Board` and `Programmer` from
 `tests/host/hil/adapters/`. It changes neither the firmware nor the protocol
-1.3, and pytest, `ci/scripts/hil.sh` and Jenkins keep running without it.
+(`tests/protocol.md`), and pytest, `ci/scripts/hil.sh` and Jenkins keep
+running without it.
 
 Phase E delivers one version, `v0.5.0`, built step by step: every sub-step
 adds to the same tool, and the tag is set once all the criteria are met.
@@ -74,6 +77,9 @@ of the developer.
 | `Programmer` logs only the start of a flash | The end is taken from the next event: `RUN make reset`, an RX line or an error |
 | Most test failures are plain `assert` statements | The plugin classifies them: `HilOutcome` gives its outcome, `AssertionError` gives `FUNCTIONAL_ERROR`, anything else is a bench error |
 | `pytest --collect-only` overwrites `pytest.log` | Discovery passes its own `--log-file` |
+| `uart_rx_check.py --trace` also prints `BAUD <rate>` | The monitor types it as a BAUD line, not INFO |
+| Rewriting 5000 lines in a RichLog takes 1 to 1.6 s (measured) | The monitor holds one log per view, both fed live; a switch only shows the other. The hidden one has a height of 0, not `display: none`, so it keeps its width and renders as lines come |
+| `ctrl+u` deletes the text left of the cursor in a Textual `Input` | The view key is F8 or `ctrl+s` |
 | The HIL total of 216 includes `tests/host/hil/unit/` | The TUI tests stay out of `tests/host/hil/`, in a folder not named `unit/`, so that `from unit.hil_fake import` still works |
 
 ## 4. Architecture
@@ -81,6 +87,7 @@ of the developer.
 ```text
 tests/host/config/commands.yaml    Command catalogue (data)
 tests/host/config/run_options.yaml Run options (data)
+tests/host/config/rx_purposes.yaml Purposes of T1–T8 (data)
 tests/host/tui/
 ├── README.md                      This document
 ├── pyproject.toml                 Textual version, pytest settings
@@ -92,6 +99,7 @@ tests/host/tui/
 │   ├── runner.py                  Subprocess, event stream, stop, verdict
 │   ├── scenario.py                Scenario execution
 │   ├── run_options.py             Run options: values checked, environment of a run
+│   ├── purposes.py                Purposes of T1–T8: file checked, missing ids
 │   └── report.py                  Markdown and HTML reports
 ├── plugins/hil_events.py          pytest plugin (-p), writes events.jsonl
 ├── scenarios/*.yaml               One file per scenario
@@ -99,7 +107,9 @@ tests/host/tui/
 └── tests/                         Tests of the TUI
 ```
 
-`ui/` knows no command name and no test name.
+`ui/` knows no command name and no test name. The ids and texts of T1–T8
+come from `uart_rx.yaml` and `rx_purposes.yaml`; `test_purposes.py` checks
+that no file of the TUI code writes one.
 
 ### 4.1 Session states
 
@@ -156,6 +166,11 @@ over the list, and the blank line sends no colour. The free form shows the
 value. In a scenario, `args` may hold a name too, while `expect` is compared
 with the text of the response and stays `0x` and 4 digits.
 
+A response may carry `DATA` records before its `RESULT` (protocol 2.0, for
+example `QSPI_DUMP`). The result pane shows the `RESULT` fields only, such as
+`len` and `crc32`; the `DATA` lines are read in the UART monitor. To keep the
+bytes in a file, use `tests/host/qspi_dump/qspi_dump.py`.
+
 ### 4.3 Runs
 
 Each run has its own folder, `work/hil-results/<date-time>-<suite>/`, with
@@ -203,6 +218,44 @@ steps:
   - {command: LCD_PIXEL, args: {x: 0, y: 0}, expect: {color: "0xF800"}}
   - {prompt: "Is the screen red?"}
 ```
+
+### 4.6 Purposes of T1–T8 and monitor views
+
+`tests/host/config/rx_purposes.yaml` holds one entry per id of `uart_rx.yaml`,
+three single-line texts each:
+
+```yaml
+schema_version: 1
+tests:
+  T3:
+    purpose: "A byte with a bad stop bit is reported and does not block reception"
+    checks: "1 byte at 9600 baud, then a valid line at 115200"
+    expected: "[FE], then the exact echo of RECOVERY_OK"
+```
+
+- `core/purposes.py` `load()` is strict: a broken file raises an error that
+  names the field. The application then keeps `empty()` and shows the error in
+  the Purpose window; an id without an entry shows "no description".
+- The ids of both files must match, in the same order (`test_purposes.py`).
+- The Tests pane posts `TestsPane.Purpose` (heading and items) from the
+  Purpose button or the key p, on a family of `PURPOSE_KINDS` or one of its
+  tests. The application opens `PurposeScreen`, one at a time, run or not.
+  Run events wait while it is open, as under the Yes or No box (C6).
+
+The monitor has two views, `all` and `traffic`:
+
+| View | Kinds | Rendering |
+|:--|:--|:--|
+| all | TX, RX, BAUD, TEST, INFO, WARN, ERROR | Time, kind on 5 columns, text |
+| traffic | TX, RX, BAUD, TEST | Time, arrow (`→` TX, `←` RX, `⇄` BAUD), kind, text in the colour of its kind |
+
+- A TEST line is the separator `── <id> <title> ──`, the same in both views.
+  The application adds it on each `test_start` of a T1–T8 run, with the id and
+  title of the discovered item.
+- `_start_run` shows `traffic` for a T1–T8 run and `all` for a pytest run or a
+  scenario. The view stays after the run; F8 or `ctrl+s` switches it.
+- Tests: `test_ui_purpose.py` (button, key, window, 80 columns) and
+  `test_ui_traffic.py` (views, separators, BAUD lines, keys).
 
 ## 5. Dependencies
 

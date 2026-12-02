@@ -5,10 +5,13 @@ Implements the host side of protocol.md sections 2, 5.1 and 5.2:
   one CR before it removed); parse_record() checks it against sections 2.2
   and 2.3;
 - transaction() sends CMD with the next ID of the session and waits for
-  RESULT then END within the response timeout. Any other record, a wrong ID,
-  END before RESULT, a second RESULT, an ERROR record or the timeout raise
+  zero or more DATA, then RESULT, then END within the response timeout; the
+  fields of the DATA records are in Response.data, in received order (protocol
+  2.0). Any other record, a wrong ID, END before RESULT, a second RESULT, a
+  DATA after RESULT or without id first, an ERROR record or the timeout raise
   ProtocolFailure (section 5.2.3); a READY record raises UnexpectedReset
-  (section 4.3).
+  (section 4.3). The content of the DATA records is checked by the tests of
+  each command, not here.
 For the conformance tests, lower-level calls drive the link the way a
 conforming host never does: send_raw() sends bytes as they are, send_at_baud()
 sends them at another baud rate to cause a UART framing error (as
@@ -23,16 +26,18 @@ never share the received bytes; a busy port raises PortBusy naming the
 program that holds it, from /proc/locks. The lock is advisory: a program that
 does not take it can still open the port.
 
-Version: 1.3
-Date: 09/11/2026
+Version: 1.4
+Date: 30/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  26/10/2026  Initial version.
   1.1  26/10/2026  Log TX and RX lines at INFO, non-printable bytes escaped.
   1.2  26/10/2026  Add raw bytes, other baud rates and reading records until silence.
   1.3  09/11/2026  Lock the port exclusively; a busy port names the program that holds it.
+  1.4  30/11/2026  Accept DATA records before RESULT (protocol 2.0); Response.data.
 """
 
+import dataclasses
 import errno
 import logging
 import os
@@ -52,6 +57,7 @@ TYPE_RE = re.compile(r"[A-Z]+")
 KEY_RE = re.compile(r"[a-z][a-z0-9_]*")
 VALUE_RE = re.compile(r"[\x21-\x3c\x3e-\x7e]+")  # Printable, without space and '='
 RESULT_RESERVED = ("id", "status", "code")
+DATA_RESERVED = ("id", "status", "code")  # Not allowed after the id of a DATA record (section 5.2.1)
 
 log = logging.getLogger("hil.serial")
 
@@ -131,6 +137,7 @@ class Response:
     status: str  # OK or ERR
     code: str | None  # Response code when status is ERR
     fields: dict  # Result fields after the reserved ones
+    data: tuple = ()  # Fields of each DATA record after id, in received order (section 5.2.1)
 
     @property
     def ok(self) -> bool:
@@ -299,10 +306,11 @@ class SerialAdapter:
         return self.read_response(request_id, command, timeout)
 
     def read_response(self, request_id: int, command: str, timeout: float | None = None) -> Response:
-        """Wait for RESULT then END of request_id (section 5.2.3); command only names it in failures."""
+        """Wait for DATA records, RESULT then END of request_id (section 5.2.3); command only names it in failures."""
         limit = self.response_timeout if timeout is None else timeout
         deadline = time.monotonic() + limit
         result = None
+        data = []
         while True:
             record = self.read_record(deadline)
             if record is None:
@@ -311,7 +319,11 @@ class SerialAdapter:
                 raise UnexpectedReset(f"READY during id={request_id} ({command})", record.text)
             if record.type == "ERROR":
                 raise ProtocolFailure(f"{record.text!r} while id={request_id} ({command}) was outstanding")
-            if record.type == "RESULT":
+            if record.type == "DATA":
+                if result is not None:
+                    raise ProtocolFailure(f"DATA after RESULT for id={request_id}: {record.text!r}")
+                data.append(self._check_data(record, request_id))
+            elif record.type == "RESULT":
                 if result is not None:
                     raise ProtocolFailure(f"second RESULT for id={request_id}: {record.text!r}")
                 result = self._check_result(record, request_id)
@@ -320,9 +332,21 @@ class SerialAdapter:
                     raise ProtocolFailure(f"END is not 'END id={request_id}': {record.text!r}")
                 if result is None:
                     raise ProtocolFailure(f"END before RESULT for id={request_id}")
-                return result
+                return dataclasses.replace(result, data=tuple(data))
             else:
                 raise ProtocolFailure(f"unexpected {record.type} record: {record.text!r}")
+
+    @staticmethod
+    def _check_data(record: Record, request_id: int) -> dict:
+        """Check the id of a DATA record (section 5.2.1); return its other fields."""
+        if record.keys()[:1] != ["id"]:
+            raise ProtocolFailure(f"DATA does not start with id: {record.text!r}")
+        if record.get("id") != str(request_id):
+            raise ProtocolFailure(f"DATA id differs from {request_id}: {record.text!r}")
+        extra = record.fields[1:]
+        if any(key in DATA_RESERVED for key, _ in extra):
+            raise ProtocolFailure(f"DATA uses a reserved key as a data field: {record.text!r}")
+        return dict(extra)
 
     @staticmethod
     def _check_result(record: Record, request_id: int) -> Response:

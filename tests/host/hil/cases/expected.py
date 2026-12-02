@@ -3,14 +3,14 @@
 COMMANDS is the list CAPS must return, in the order of the firmware's command
 table (protocol.md section 6.3). Each new command adds its name here; the
 smoke and CAPS tests derive their expected values from this list. The QSPI
-values are those of the board's flash and of protocol.md sections 6.6 to 6.10.
+values are those of the board's flash and of protocol.md sections 6.6 to 6.10 and 6.27.
 The LCD values are those of the board's RK043FN48H panel and of protocol.md
 sections 6.11 to 6.19 and 6.23 to 6.26; the pin table comes from the alternate function
 mapping of the STM32F750x8 datasheet [N6], not from the firmware. The touch
 values are those of the FT5336 registers in the ST driver [N8].
 
-Version: 1.8
-Date: 26/11/2026
+Version: 1.9
+Date: 30/11/2026
 Author: Z. BEN-AKKA
 History:
   1.0  27/10/2026  Initial version.
@@ -22,11 +22,12 @@ History:
   1.6  20/11/2026  Add LCD_LINE and its radius limit (protocol 1.4).
   1.7  25/11/2026  Add LCD_TEXT, its data limit and its cell size (protocol 1.5).
   1.8  26/11/2026  Add TOUCH_DRAW and its radius limit (protocol 1.6).
+  1.9  30/11/2026  Add QSPI_DUMP and its limits (protocol 2.0).
 """
 
 COMMANDS = [
     "HELLO", "CAPS", "LED_SET", "LED_GET",
-    "QSPI_ID", "QSPI_READ", "QSPI_ERASE", "QSPI_WRITE",
+    "QSPI_ID", "QSPI_READ", "QSPI_ERASE", "QSPI_WRITE", "QSPI_DUMP",
     "GPIO_CONFIG", "LCD_INIT", "LCD_CLOCK", "LCD_TIMING",
     "LCD_LAYER", "LCD_SCAN", "LCD_FILL", "LCD_PIXEL",
     "LCD_CIRCLE", "LCD_LINE", "LCD_TEXT", "TOUCH_ID",
@@ -40,6 +41,8 @@ QSPI_TEST_END = 0x01000000      # Excluded
 QSPI_ERASE_SIZE = 4096
 QSPI_PAGE_SIZE = 256
 QSPI_DATA_MAX = 32              # Bytes per QSPI_READ or QSPI_WRITE
+QSPI_DUMP_MAX = 4096            # Bytes per QSPI_DUMP, section 6.27
+QSPI_DUMP_LINE = 32             # Bytes per DATA record but the last, section 6.27
 
 # The 28 LTDC signals of the panel: (port, pin, alternate function), all AF14
 # except LTDC_B4 on PG12, which is AF9 (datasheet [N6])

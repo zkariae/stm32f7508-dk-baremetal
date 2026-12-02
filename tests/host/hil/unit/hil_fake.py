@@ -5,18 +5,34 @@ FakePort has the pyserial methods SerialAdapter uses. Each write() is kept
 responder: a function that plays the firmware and returns the bytes of its
 answer, which read_until() then gives back. firmware() is the responder of a
 conforming hil-bench firmware; a test passes its own responder to make the
-firmware misbehave.
+firmware misbehave. Given QSPI_DUMP in its commands, firmware() also answers
+it from a fake flash whose bytes flash_bytes() gives (protocol.md section
+6.27): DATA records of 32 bytes, then len and the CRC-32 of zlib.
 
-Version: 1.0
-Date: 27/10/2026
+Version: 1.2
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  27/10/2026  Initial version.
+  1.1  01/12/2026  HELLO of a protocol 2.0 firmware.
+  1.2  01/12/2026  QSPI_DUMP on a fake flash (protocol 2.0, section 6.27).
 """
 
+import re
 import time
+import zlib
 
 READ_WAIT_MAX = 0.05  # Seconds read_until() waits, like a timeout, when no line is complete
+FLASH_SIZE = 0x01000000  # 16 MB, protocol.md section 6.6
+DUMP_MAX = 4096  # Bytes per QSPI_DUMP, section 6.27
+DUMP_LINE = 32  # Bytes per DATA record but the last
+ADDR_RE = re.compile(r"0x[0-9A-Fa-f]{1,8}")
+LEN_RE = re.compile(r"[1-9][0-9]*")
+
+
+def flash_bytes(addr: int, length: int) -> bytes:
+    """Content of the fake flash: a byte that depends on its address."""
+    return bytes(((a * 7) ^ (a >> 8) ^ (a >> 16)) & 0xFF for a in range(addr, addr + length))
 
 
 class FakePort:
@@ -57,19 +73,35 @@ class FakePort:
         pass
 
 
-def firmware(build: str = "abc1234"):
-    """Responder of a conforming hil-bench firmware for HELLO and CAPS."""
+def dump_records(request_id: str, args: dict) -> list:
+    """Records of QSPI_DUMP (section 6.27): DATA lines then RESULT, or RESULT alone if rejected."""
+    addr_text, len_text = args.get("addr", ""), args.get("len", "")
+    if set(args) != {"addr", "len"} or not ADDR_RE.fullmatch(addr_text) or not LEN_RE.fullmatch(len_text):
+        return [f"RESULT id={request_id} status=ERR code=INVALID_ARGUMENT"]
+    addr, length = int(addr_text, 16), int(len_text)
+    if length > DUMP_MAX or addr + length > FLASH_SIZE:
+        return [f"RESULT id={request_id} status=ERR code=INVALID_ARGUMENT"]
+    data = flash_bytes(addr, length)
+    records = [f"DATA id={request_id} addr=0x{addr + start:08X} data={data[start:start + DUMP_LINE].hex().upper()}"
+               for start in range(0, length, DUMP_LINE)]
+    return records + [f"RESULT id={request_id} status=OK len={length} crc32=0x{zlib.crc32(data):08X}"]
+
+
+def firmware(build: str = "abc1234", commands: tuple = ("HELLO", "CAPS")):
+    """Responder of a conforming hil-bench firmware for HELLO, CAPS and, if listed, QSPI_DUMP."""
 
     def respond(line: str) -> bytes:
         tokens = line.split()
         request_id = tokens[1].split("=")[1]
         command = tokens[2].split("=")[1]
         if command == "HELLO":
-            body = f"RESULT id={request_id} status=OK name=hil-bench proto=1.0 fw=1.0.0 build={build}"
+            records = [f"RESULT id={request_id} status=OK name=hil-bench proto=2.0 fw=2.0.0 build={build}"]
         elif command == "CAPS":
-            body = f"RESULT id={request_id} status=OK total=2 start=0 names=HELLO,CAPS"
+            records = [f"RESULT id={request_id} status=OK total={len(commands)} start=0 names={','.join(commands)}"]
+        elif command == "QSPI_DUMP" and command in commands:
+            records = dump_records(request_id, dict(token.split("=", 1) for token in tokens[3:]))
         else:
-            body = f"RESULT id={request_id} status=ERR code=UNKNOWN_COMMAND"
-        return f"{body}\r\nEND id={request_id}\r\n".encode()
+            records = [f"RESULT id={request_id} status=ERR code=UNKNOWN_COMMAND"]
+        return "".join(f"{record}\r\n" for record in records + [f"END id={request_id}"]).encode()
 
     return respond

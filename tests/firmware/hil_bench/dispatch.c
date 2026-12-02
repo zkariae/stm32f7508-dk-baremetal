@@ -5,8 +5,8 @@
 \brief      Check protocol requests and run the matching command.
 
 \author     Z. BEN-AKKA
-\version    1.0
-\date       23/10/2026
+\version    1.1
+\date       30/11/2026
 
 \details
   Implements protocol.md sections 5.1, 5.2 and 7. Checks run in this order:
@@ -17,11 +17,14 @@
   - a command of the table, otherwise UNKNOWN_COMMAND.
   A request with a valid id always gets one RESULT and one END. A result
   line that would exceed the maximum length is replaced by code INTERNAL.
+  DispatchDataBegin() starts a DATA record with the id of the request being
+  run, for a handler that sends DATA before RESULT (protocol 2.0).
 
 \section dispatch_c_version_history Version history
 | Version | Date       | Author      | Description      |
 |:-------:|:----------:|:------------|:-----------------|
 | 1.0     | 23/10/2026 | Z. BEN-AKKA | Initial version. |
+| 1.1     | 30/11/2026 | Z. BEN-AKKA | Keep the request id; DispatchDataBegin() for DATA records (protocol 2.0). |
 ****************************
 */
 
@@ -32,6 +35,8 @@
 #include "commands.h"
 #include "hil_protocol.h"
 #include "protocol.h"
+
+static uint32_t request_id; ///< id of the request being run, for DispatchDataBegin()
 
 void DispatchFrameError(const char *code)
 {
@@ -139,6 +144,7 @@ void DispatchLine(char *line)
     RecordBegin(&result, HIL_REC_RESULT);
     RecordAddDec(&result, HIL_KEY_ID, id);
     RecordAdd(&result, HIL_KEY_STATUS, HIL_STATUS_OK);
+    request_id = id;
     code = command->run(args, nargs, &result);
     if (code == NULL && !RecordSend(&result)) {
       code = HIL_ERR_INTERNAL; // The result fields do not fit in one line
@@ -148,4 +154,10 @@ void DispatchLine(char *line)
     SendResultError(id, code);
   }
   SendEnd(id);
+}
+
+void DispatchDataBegin(Record *data)
+{
+  RecordBegin(data, HIL_REC_DATA);
+  RecordAddDec(data, HIL_KEY_ID, request_id);
 }

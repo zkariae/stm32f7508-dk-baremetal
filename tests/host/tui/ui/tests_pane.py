@@ -18,6 +18,12 @@ TestsPane.Options. An instruction to the operator (a log record of the logger
 hil.operator) shows in bold on the progress line, away from the TX and RX
 lines of the monitor, until its test ends; a result line keeps it.
 
+The Purpose button, or the key p on the tree, asks for the description of
+the node under the cursor: a test of a family listed in PURPOSE_KINDS, or
+that family, which lists all its tests. The pane posts TestsPane.Purpose
+with a heading and the items; the application opens the Purpose window
+(purpose_screen.py). Elsewhere the button is disabled and p does nothing.
+
 The pane runs nothing: Run, Stop and Refresh post TestsPane.Run,
 TestsPane.Stop and TestsPane.Refresh, and the application wires them to the
 runner (E24). It calls set_enabled() and set_running() for the buttons,
@@ -32,12 +38,13 @@ gives the verdict.
 Not done here: the session, the runner, freeing the port and UNKNOWN_IMAGE
 (app.py), the report (report.py).
 
-Version: 1.1
-Date: 23/11/2026
+Version: 1.2
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
   1.1  23/11/2026  Options button and line; operator instructions on the progress line.
+  1.2  01/12/2026  Purpose button and key p for the UART RX tests.
 """
 
 import time
@@ -54,6 +61,7 @@ from core.runner import Totals
 from core.suites import SuitesError, rx_selection
 
 FAMILY_TITLES = {"pytest": "pytest", "rx_check": "UART RX T1-T8", "scenario": "Scenarios"}
+PURPOSE_KINDS = ("rx_check",)  # Families described by rx_purposes.yaml
 KIND_OF_PREFIX = {"rx:": "rx_check", "scenario:": "scenario"}  # Event nodeid prefixes; pytest has none
 OUTCOME_STYLES = {"PASS": "bold green", "SKIPPED": "dim", "FUNCTIONAL_ERROR": "bold red"}  # Others: yellow
 VERDICT_STYLES = {"PASS": "bold white on green4", "FAIL": "bold white on red3",
@@ -83,11 +91,16 @@ def item_key(nodeid: str) -> tuple:
 
 
 class TestTree(Tree):
-    """Tree of the families; space marks, enter opens."""
+    """Tree of the families; space marks, enter opens, p asks for the purpose."""
 
-    BINDINGS = [Binding("space", "mark", "Mark", show=False)]
+    BINDINGS = [Binding("space", "mark", "Mark", show=False), Binding("p", "purpose", "Purpose", show=False)]
 
     class Marked(Message):
+        def __init__(self, node):
+            super().__init__()
+            self.node = node
+
+    class PurposeAsked(Message):
         def __init__(self, node):
             super().__init__()
             self.node = node
@@ -95,6 +108,10 @@ class TestTree(Tree):
     def action_mark(self) -> None:
         if self.cursor_node is not None:
             self.post_message(self.Marked(self.cursor_node))
+
+    def action_purpose(self) -> None:
+        if self.cursor_node is not None:
+            self.post_message(self.PurposeAsked(self.cursor_node))
 
 
 class TestsPane(Horizontal):
@@ -109,7 +126,7 @@ class TestsPane(Horizontal):
     TestsPane #progress { height: auto; border-top: solid $primary; }
     TestsPane #results { height: 1fr; border-top: solid $primary; }
     TestsPane #actions { height: auto; }
-    TestsPane #actions Button { margin-right: 1; min-width: 10; }  /* Four buttons fit in 80 columns */
+    TestsPane #actions Button { margin-right: 1; min-width: 6; }  /* Five buttons fit in 80 columns */
     """
 
     class Run(Message):
@@ -129,6 +146,14 @@ class TestsPane(Horizontal):
 
     class Refresh(Message):
         """Discover the families again."""
+
+    class Purpose(Message):
+        """Open the Purpose window: a heading and the items to describe."""
+
+        def __init__(self, heading: str, items: list):
+            super().__init__()
+            self.heading = heading
+            self.items = items
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -159,6 +184,7 @@ class TestsPane(Horizontal):
                 yield Button("Run", id="run", variant="primary", disabled=True, compact=True)
                 yield Button("Stop", id="stop", variant="error", disabled=True, compact=True)
                 yield Button("Options", id="options", disabled=True, compact=True)
+                yield Button("Purpose", id="purpose", disabled=True, compact=True)
                 yield Button("Refresh", id="refresh", compact=True)
 
     def on_mount(self) -> None:
@@ -288,6 +314,37 @@ class TestsPane(Horizontal):
             self.kind = None
         self._relabel()
         self._show_selection()
+
+    def purpose(self, node) -> tuple | None:
+        """(heading, items) of a node that has a purpose: a family of PURPOSE_KINDS or one of its tests."""
+        if node is None or node.data is None:
+            return None
+        level, kind, value = node.data
+        if kind not in PURPOSE_KINDS:
+            return None
+        if level == "family":
+            items = self._items(kind)
+            return (FAMILY_TITLES.get(kind, kind), items) if items else None
+        item = self.items.get((kind, value)) if level == "item" else None
+        if item is None:
+            return None
+        return (f"{item.id}  {item.title}" if item.title else item.id), [item]
+
+    def _cursor_node(self):
+        return self.query_one("#tree", TestTree).cursor_node
+
+    @on(TestTree.PurposeAsked)
+    def _purpose_asked(self, message: TestTree.PurposeAsked) -> None:
+        self._post_purpose(message.node)
+
+    @on(Tree.NodeHighlighted)
+    def _highlighted(self) -> None:
+        self._update_buttons()
+
+    def _post_purpose(self, node) -> None:
+        found = self.purpose(node)
+        if found is not None:
+            self.post_message(self.Purpose(*found))
 
     def selection(self) -> tuple:
         """(kind, selection, everything, text) of the marks; selection [] when nothing is marked."""
@@ -420,6 +477,7 @@ class TestsPane(Horizontal):
         self.query_one("#stop", Button).disabled = not self.running
         self.query_one("#options", Button).disabled = self.running or not self.has_options
         self.query_one("#refresh", Button).disabled = self.running
+        self.query_one("#purpose", Button).disabled = self.purpose(self._cursor_node()) is None  # Reading only
 
     @on(Button.Pressed, "#run")
     def _run(self) -> None:
@@ -436,6 +494,10 @@ class TestsPane(Horizontal):
     def _options(self) -> None:
         if not self.running and self.has_options:
             self.post_message(self.Options())
+
+    @on(Button.Pressed, "#purpose")
+    def _purpose(self) -> None:
+        self._post_purpose(self._cursor_node())
 
     @on(Button.Pressed, "#refresh")
     def _refresh(self) -> None:
