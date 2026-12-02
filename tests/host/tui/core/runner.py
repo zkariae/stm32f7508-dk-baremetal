@@ -12,9 +12,12 @@ variables set.
   - pytest: tests/host/hil runs in its own process group with the
     hil_events plugin (plugins/hil_events.py); the runner follows
     events.jsonl as it grows. The whole suite is passed as the folder.
-  - rx_check: the steps of ci/scripts/rx_check.sh, make uart-diag-flash,
-    make reset, then uart_rx_check.py --trace --only <ids>. The runner turns
-    their output into events of the same format: RUN make and make lines,
+  - rx_check: the steps of ci/scripts/rx_check.sh, cmake --build of the
+    targets uart-diag-flash and reset in work/build/<board> (configured
+    first with cmake --preset <board> when it holds no CMakeCache.txt; the
+    board comes from bench.yaml), then uart_rx_check.py --trace --only
+    <ids>. The runner turns
+    their output into events of the same format: RUN cmake and cmake lines,
     TX, RX and BAUD lines as log, PASS and FAIL Tn as report (PASS,
     FUNCTIONAL_ERROR), CHECK Tn as log; a test left without verdict when
     the script ends is BENCH_ERROR with the last error line. The exit
@@ -22,7 +25,7 @@ variables set.
   - scenario: core/scenario.py in a thread of this process; the caller
     gives request and ask (the session and the operator).
 
-A flash starts at a RUN make ...-flash line and ends at the next RUN make,
+A flash starts at a RUN cmake ...-flash line and ends at the next RUN cmake,
 RX line or report, or when its process ends (README.md section 3). Stop
 sends SIGINT to the process group, and SIGKILL if it is still alive after
 STOP_GRACE. During a flash Stop is deferred until the flash ends; a second
@@ -47,13 +50,14 @@ finished is set once run_end has been handed over.
 The runner does not free the serial port (the TUI releases its session
 first), writes no report (report.py) and shows nothing. No Textual import.
 
-Version: 1.2
-Date: 23/11/2026
+Version: 1.3
+Date: 02/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
   1.1  11/11/2026  Fix Totals against the junit.xml of pytest 9.1 and later: the teardown error rule follows the installed pytest.
   1.2  23/11/2026  Run options: environment variables of the run, kept in run.json.
+  1.3  02/12/2026  T1-T8 steps through CMake; RUN cmake events.
 """
 
 import json
@@ -69,6 +73,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from importlib import metadata
 from pathlib import Path
+
+import yaml
 
 from core import scenario as scenarios
 
@@ -346,7 +352,7 @@ class Run:
                     break
             last = index == len(commands) - 1
             if not last:
-                status = self._make_step(command)
+                status = self._build_step(command)
                 if status != 0:
                     if not self.stop_requested:
                         self._note(f"{' '.join(command)} failed with exit status {status}", level="ERROR")
@@ -356,13 +362,13 @@ class Run:
         self._handle(_event("session_end", exitstatus=status))
         return status
 
-    def _make_step(self, command: list) -> int:
-        target = command[-1]
-        self._handle(_event("log", nodeid=None, logger="hil.programmer", level="INFO", text=f"RUN make {target}"))
+    def _build_step(self, command: list) -> int:
+        target = _step_name(command)
+        self._handle(_event("log", nodeid=None, logger="hil.programmer", level="INFO", text=f"RUN cmake {target}"))
         process = self._spawn(command)
         for line in process.stdout:
             self._handle(_event("log", nodeid=None, logger="hil.programmer", level="DEBUG",
-                                text=f"make {target}: {line.rstrip()}"))
+                                text=f"cmake {target}: {line.rstrip()}"))
         status = process.wait()
         self._flash_over()
         return status
@@ -509,9 +515,30 @@ class Run:
         if self.kind == "rx_check":
             if self.rx_commands is not None:
                 return self.rx_commands
-            return [["make", f"{RX_IMAGE}-flash"], ["make", "reset"],
+            board = yaml.safe_load(self.bench.read_text(encoding="utf-8"))["hardware"]["board"]
+            return [*rx_steps(board, REPO / "work" / "build" / board),
                     [sys.executable, str(RX_SCRIPT), "--trace", "--only", *self.selection]]
         return []
+
+
+def rx_steps(board: str, build_dir: Path) -> list:
+    """Commands before uart_rx_check.py, as rx_check.sh runs them: flash uart-diag, then reset."""
+    build_dir = Path(build_dir)
+    steps = []
+    if not (build_dir / "CMakeCache.txt").is_file():  # Fresh checkout: configure the preset first
+        steps.append(["cmake", "-S", str(REPO), "--preset", board])
+    steps.append(["cmake", "--build", str(build_dir), "--target", f"{RX_IMAGE}-flash"])
+    steps.append(["cmake", "--build", str(build_dir), "--target", "reset"])
+    return steps
+
+
+def _step_name(command: list) -> str:
+    """Name of a build step in the events: its target, or --preset <board>."""
+    if "--target" in command:
+        return command[command.index("--target") + 1]
+    if "--preset" in command:
+        return f"--preset {command[command.index('--preset') + 1]}"
+    return command[-1]
 
 
 def _event(event: str, **fields) -> dict:
