@@ -6,8 +6,8 @@
 # \brief      Run the UART T1-T8 checks on the board.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       03/11/2026
+# \version    1.1
+# \date       02/12/2026
 #
 # \details
 #   UART T1-T8 stage of the Jenkins pipeline (ci/README.md section 4), also
@@ -24,19 +24,27 @@
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 03/11/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 02/12/2026 | Z. BEN-AKKA | Flash and reset through the CMake preset. |
 # ****************************
 # */
 
 set -euo pipefail
 
+# CMake preset of the board (CMakePresets.json); its build folder is work/build/<preset>
+PRESET=stm32f7508-dk
+
 cd "$(git rev-parse --show-toplevel)"
 
-# uart_rx_check.py does not flash: the board may still run hil-bench
-echo "rx_check.sh: make uart-diag-flash"
-make uart-diag-flash
+# Quick when the build folder is already configured, needed on a fresh checkout
+echo "rx_check.sh: cmake --preset $PRESET"
+cmake --preset "$PRESET"
 
-echo "rx_check.sh: make reset"
-make reset
+# uart_rx_check.py does not flash: the board may still run hil-bench
+echo "rx_check.sh: cmake uart-diag-flash"
+cmake --build --preset "$PRESET" --target uart-diag-flash
+
+echo "rx_check.sh: cmake reset"
+cmake --build --preset "$PRESET" --target reset
 
 echo "rx_check.sh: T1-T8"
 python3 tests/host/rx_check/uart_rx_check.py "$@"
