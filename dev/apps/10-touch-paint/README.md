@@ -5,8 +5,8 @@
 \brief      10-touch-paint: finger painting with the FT5336 touch panel.
 
 \author     Z. BEN-AKKA
-\version    1.0
-\date       19/11/2026
+\version    1.1
+\date       02/12/2026
 
 \details
   How to build, flash and check the application. Acceptance criteria, design
@@ -16,6 +16,7 @@
 | Version | Date       | Author      | Description      |
 |:-------:|:----------:|:------------|:-----------------|
 | 1.0     | 19/11/2026 | Z. BEN-AKKA | Initial version. |
+| 1.1     | 02/12/2026 | Z. BEN-AKKA | Driver paths in the board submodule. |
 ****************************
 -->
 
@@ -24,9 +25,9 @@
 ## Purpose
 
 Paint with a finger on the 480 × 272 LCD of the STM32F7508-DK. The
-application polls the FT5336 touch controller on I2C3 (`dev/common/i2c`,
-`dev/common/touch`) and runs in place from the QSPI flash, behind the
-08 bootloader. Criteria C2, C5 and C6 of phase G are checked with it; see
+application polls the FT5336 touch controller on I2C3
+(`stm32f7508-dk/board/common/i2c`, `stm32f7508-dk/board/common/touch`) and
+runs in place from the QSPI flash, behind the 08 bootloader. Criteria C2, C5 and C6 of phase G are checked with it; see
 [phaseG_touch.md](../../../work/doc_zak/phaseG_touch.md).
 
 ## Build and flash

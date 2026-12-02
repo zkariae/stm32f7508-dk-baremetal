@@ -5,8 +5,8 @@
 \brief      CI/CD of the project: branch protection, Jenkins pipeline and phase D status.
 
 \author     Z. BEN-AKKA
-\version    1.6
-\date       17/11/2026
+\version    1.7
+\date       02/12/2026
 
 \details
   Reference document of the CI/CD set up in phase D. It records the branch
@@ -25,6 +25,7 @@
 | 1.4     | 04/11/2026 | Z. BEN-AKKA | D9 done. |
 | 1.5     | 05/11/2026 | Z. BEN-AKKA | D10 checks 1, 2, 3 and 5 passed. |
 | 1.6     | 17/11/2026 | Z. BEN-AKKA | Board stages skipped by file list; shared board and port lock, minicom limit; Jenkins restart after a JDK upgrade. |
+| 1.7     | 02/12/2026 | Z. BEN-AKKA | Format check script in the board submodule. |
 ****************************
 -->
 
@@ -95,7 +96,7 @@ what triggered the build.
 |:--|:--|:--|
 | Checkout | in the Jenkinsfile | Repository, then the submodule over HTTPS: `git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init` (the submodule is public, no key needed), then removes `work/hil-results/`, so that a build never reports the previous build's tests |
 | Changes | in the Jenkinsfile | Pull requests only: lists the files of the pull request and sets `BOARD_TESTS` to `run` or `skip` (section 4.1) |
-| Build | `ci/scripts/build.sh` | `make all`, `dev/scripts/format_cxx.sh --check`, `pytest -m unit`, `pytest --collect-only` |
+| Build | `ci/scripts/build.sh` | `make all`, `stm32f7508-dk/board/scripts/format_cxx.sh --check`, `pytest -m unit`, `pytest --collect-only` |
 | UART T1–T8 | `ci/scripts/rx_check.sh` | `make uart-diag-flash`, `make reset`, `tests/host/rx_check/uart_rx_check.py` |
 | HIL | `ci/scripts/hil.sh` | `python3 -m pytest tests/host/hil --junitxml=work/hil-results/junit.xml` (flashes hil-bench) |
 | post | in the Jenkinsfile | `junit` report, `archiveArtifacts` of `work/build/**/*.bin` and `work/hil-results/*` |

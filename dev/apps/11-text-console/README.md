@@ -5,8 +5,8 @@
 \brief      11-text-console: the text received on the UART, shown on the LCD.
 
 \author     Z. BEN-AKKA
-\version    1.0
-\date       25/11/2026
+\version    1.1
+\date       02/12/2026
 
 \details
   How to build, flash and use the application. Acceptance criteria, design
@@ -16,6 +16,7 @@
 | Version | Date       | Author      | Description      |
 |:-------:|:----------:|:------------|:-----------------|
 | 1.0     | 25/11/2026 | Z. BEN-AKKA | Initial version. |
+| 1.1     | 02/12/2026 | Z. BEN-AKKA | Driver, font and tool paths in the board submodule. |
 ****************************
 -->
 
@@ -25,9 +26,9 @@
 
 Show on the 480 × 272 LCD of the STM32F7508-DK the text received on the
 ST-LINK UART: a terminal of 60 columns and 17 lines. The application runs in
-place from the QSPI flash, behind the 08 bootloader. It uses `dev/common/font`
-(glyphs), `dev/common/text` (drawing) and `dev/common/terminal` (character
-grid). The acceptance criteria of phase I are in
+place from the QSPI flash, behind the 08 bootloader. It uses the `font`
+(glyphs), `text` (drawing) and `terminal` (character grid) modules of
+`stm32f7508-dk/board/common`. The acceptance criteria of phase I are in
 [phaseI_text.md](../../../work/doc_zak/phaseI_text.md).
 
 ## Build and flash
@@ -85,20 +86,20 @@ The cursor is a fixed line at the bottom of its cell.
 ## Font
 
 JetBrains Mono v2.304, Regular, 13 px in 8 × 16 cells, 4 bits per pixel. The
-headers of `dev/common/font` are generated, not edited. The `.ttf` is not in the
-repository: it comes from the
+headers of `stm32f7508-dk/board/common/font` are generated, not edited. The
+`.ttf` is not in the repository: it comes from the
 [v2.304 archive](https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip),
 unpacked here in `work/fonts/JetBrainsMono-2.304/`:
 
 ```sh
-python3 dev/tools/ttf2c.py work/fonts/JetBrainsMono-2.304/JetBrainsMono-Regular.ttf \
-    --bpp 4 --name mono_8x16_4bpp --license dev/common/font/OFL.txt \
-    --out dev/common/font/mono_8x16_4bpp.h
+python3 stm32f7508-dk/board/tools/ttf2c.py work/fonts/JetBrainsMono-2.304/JetBrainsMono-Regular.ttf \
+    --bpp 4 --name mono_8x16_4bpp --license stm32f7508-dk/board/common/font/OFL.txt \
+    --out stm32f7508-dk/board/common/font/mono_8x16_4bpp.h
 ```
 
 The glyphs are under the SIL Open Font License 1.1, not under the MIT license
 of the code: a binary given to someone else comes with
-[OFL.txt](../../common/font/OFL.txt).
+[OFL.txt](../../../stm32f7508-dk/board/common/font/OFL.txt).
 
 ## Drawing durations
 
@@ -127,7 +128,8 @@ format does not change the duration. A byte arrives every 0.087 ms at
 - No echo on the UART, and the lines that leave the screen are not kept.
 - During a continuous text the screen skips lines, then catches up after the
   last byte.
-- Once the queue is full, `dev/common/uart` drops every byte until it is empty.
+- Once the queue is full, the `uart` driver of `stm32f7508-dk/board/common`
+  drops every byte until it is empty.
 - A stray reception was seen twice at the first opening of the port after a
   flash; it can show a character or `!`. Its cause is NOT VERIFIED.
 - The bootloader leaves the USART enabled: the application stops it before

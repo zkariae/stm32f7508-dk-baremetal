@@ -5,8 +5,8 @@
 # \brief      Build, flash and document project images for a board.
 #
 # \author     Z. BEN-AKKA
-# \version    1.19
-# \date       25/11/2026
+# \version    1.20
+# \date       02/12/2026
 #
 # \details
 #   Says what to build: the applications, their sources, modules and
@@ -55,6 +55,7 @@
 # | 1.17    | 24/11/2026 | Z. BEN-AKKA | Add 11-text-console: the text console run in place from QSPI. |
 # | 1.18    | 25/11/2026 | Z. BEN-AKKA | Link the font, text and terminal modules into 11-text-console. |
 # | 1.19    | 25/11/2026 | Z. BEN-AKKA | Link the font and text modules into the hil-bench image.    |
+# | 1.20    | 02/12/2026 | Z. BEN-AKKA | Drivers, tools and scripts from the board/ folder of the board submodule. |
 # ****************************
 # */
 
@@ -68,12 +69,17 @@ BOARD_DIR := $(BOARD)
 
 DEV      := dev
 APPS_DIR := $(DEV)/apps
-TOOLS    := $(DEV)/tools
 BUILD    := work/build/$(BOARD)
+
+# Shared with the board submodule: drivers, host tools and repository scripts
+SHARED   := $(BOARD_DIR)/board
+COMMON   := $(SHARED)/common
+TOOLS    := $(SHARED)/tools
+SCRIPTS  := $(SHARED)/scripts
 
 # Project-wide compiler options, added to the board's (CPU, -I for mcu.h and
 # board.h): warnings, optimisation, the drivers, header dependency tracking
-PROJECT_CFLAGS := -Wall -Wextra -O2 -g3 -I$(DEV)/common -MMD -MP
+PROJECT_CFLAGS := -Wall -Wextra -O2 -g3 -I$(COMMON) -MMD -MP
 
 ifeq ($(wildcard $(BOARD_DIR)/board.mk),)
 $(error $(BOARD_DIR)/board.mk not found: run "git submodule update --init", or set BOARD)
@@ -87,7 +93,7 @@ include $(BOARD_DIR)/board.mk
 ####################################################################
 
 # One image each, named after the application. <image>_MODULES lists the
-# dev/common/<module>/<module>.c files it links, on top of the board sources.
+# $(COMMON)/<module>/<module>.c files it links, on top of the board sources.
 # <image>_MEMORY picks one of the board's memories (default: the board's).
 SINGLE := 01-blink 02-clock 03-uart 04-lcd-backlight 05-lcd-init 06-lcd-layer 07-lcd-logo
 $(foreach a,$(SINGLE),$(eval $(a)_IMAGES := $(a)))
@@ -170,7 +176,7 @@ IMAGES := $(foreach a,$(APPS),$($(a)_IMAGES))
 ####################################################################
 
 # All sources of image $(1): board sources, its own files, its common modules
-image_srcs = $(BOARD_SRCS) $($(1)_SRCS) $(foreach m,$($(1)_MODULES),$(DEV)/common/$(m)/$(m).c)
+image_srcs = $(BOARD_SRCS) $($(1)_SRCS) $(foreach m,$($(1)_MODULES),$(COMMON)/$(m)/$(m).c)
 
 # $(1) = image. Every recipe is the board's, given the memory the image lives in.
 define IMAGE
@@ -327,13 +333,13 @@ reset-sw:
 documentation:
 	@rm -rf work/doc
 	@mkdir -p work/doc
-	@doxygen ./dev/scripts/Doxyfile
+	@doxygen $(SCRIPTS)/Doxyfile
 	@echo "work/doc/html/index.html ($$(wc -l < work/doc/doxygen.warnings) warning lines in work/doc/doxygen.warnings)"
 
 # Format source files
 .PHONY: format
 format:
-	@bash -c "dev/scripts/format_cxx.sh"
+	@bash -c "$(SCRIPTS)/format_cxx.sh"
 
 .PHONY: help
 help:
@@ -358,7 +364,7 @@ help:
 	@echo "  reset-sw             reset the board by software (SYSRESETREQ)"
 	@echo "  09-securebootloader-tamper   flash a modified application the bootloader must refuse"
 	@echo "  documentation        HTML documentation in work/doc/html (doxygen)"
-	@echo "  format               format the sources (dev/scripts/format_cxx.sh)"
+	@echo "  format               format the sources ($(SCRIPTS)/format_cxx.sh)"
 	@echo ""
 	@echo "Board: $(BOARD) ($(BOARD_DIR)/board.mk), memories: $(BOARD_MEMORIES)"
 	@echo "Applications: $(APPS)"
