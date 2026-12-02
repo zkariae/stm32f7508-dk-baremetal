@@ -5,7 +5,7 @@
 \brief      Phase L: the generic drivers, docs, scripts and tools move into the board submodule.
 
 \author     Z. BEN-AKKA
-\version    1.0
+\version    1.1
 \date       02/12/2026
 
 \details
@@ -19,6 +19,7 @@
 | Version | Date       | Author      | Description      |
 |:-------:|:----------:|:------------|:-----------------|
 | 1.0     | 02/12/2026 | Z. BEN-AKKA | Initial version. |
+| 1.1     | 02/12/2026 | Z. BEN-AKKA | Add the proofs, the steps as done and the changes to the plan. |
 ****************************
 -->
 
@@ -166,20 +167,23 @@ documents of section 1.
 
 ## 7. Steps
 
-Each step gets its own plan, validated before it starts.
+Each step got its own plan, validated before it started. All are done on
+02/12/2026; the sub-branches of the main repository follow each other, each
+created from the previous one.
 
-| # | Where | Content | Check |
+| # | Where | Content | Commits |
 |:--|:--|:--|:--|
-| L0 | Main | Phase branch, issue #160, reference `work/phaseL_ref.sha256` (equal to `phaseK_ref.sha256`, 18 OK) | Done 02/12/2026 |
-| L1 | Main | This document | Review |
-| L2 | Submodule | Copy `board/common`, `board/docs`, `board/scripts`, `board/tools`, one commit per folder; merge into its `main`, push | `diff -r` (C1) |
-| L3 | Main | Submodule pointer | 18 sha256 |
-| L4 | Main | `Makefile`: `-I$(BOARD_DIR)/board/common`, `TOOLS`, `documentation`, `format`, `help` | 18 sha256, `make -n` |
-| L5 | Main | `ci/scripts/build.sh` | `build.sh` steps run by hand |
-| L6 | Submodule | `board/scripts/format_cxx.sh`, `board/scripts/Doxyfile`, `board/docs/mainpage.md`, `board/docs/images/architecture.svg`, `board/common/font/font.h`, `README.md`, `.clang-format`, one sub-branch each; then the pointer in the main repository | `format_cxx.sh --check`, Doxygen in a scratch folder |
-| L7 | Main | `git rm` of `dev/common`, `dev/docs`, `dev/scripts`, `dev/tools`, `dev/.clang-format`, one commit per folder | 18 sha256, format check |
-| L8 | Main | `ci/README.md`, READMEs of 10 and 11, `test_text.py`, `tests/protocol.md`, one sub-branch each | `git grep` (C5) |
-| L9 | Main | This document 1.1: proofs, steps as done, changes to the plan; pull request into the phase branch, then into `develop` | C1 to C6 |
+| L0 | Main | Phase branch from `develop` `e1a7086`, issue #160, reference `work/phaseL_ref.sha256` (equal to `phaseK_ref.sha256`, 18 OK) | none |
+| L1 | Main | This document 1.0 | `d909b71` |
+| L2 | Submodule | Copies `board/common`, `board/docs`, `board/scripts`, `board/tools`, one commit per folder, merged into its `main` and pushed | `cab58cf`, `8cde97a`, `3f118ab`, `7796ebf`, merge `05c9be0` |
+| L3 | Main | Submodule pointer `51bd1c3` → `05c9be0` | `e354783` |
+| L4 | Main | `Makefile` 1.20: `SHARED`, `COMMON`, `TOOLS`, `SCRIPTS` in `$(BOARD_DIR)/board` | `1500cfe` |
+| L5 | Main | `ci/scripts/build.sh` 1.2: format check with the script of the submodule | `28afc20` |
+| L6 | Submodule | `format_cxx.sh` 1.1 (`--style=file:` of the board folder), `Doxyfile` 1.4, `mainpage.md`, `architecture.svg`, `font.h` 1.1, `README.md`, `.clang-format` (comment), `board.h` 1.3, `mcu.h` 1.9 (comments), one branch each, merged into its `main` and pushed; then the pointer `05c9be0` → `582c59f` | submodule `582c59f`; main `4b83f6e` |
+| L7 | Main | `test_text.py` 1.1: font headers read from the submodule | `44a741a` |
+| L8 | Main | `git rm` of `dev/common`, `dev/docs`, `dev/scripts`, `dev/tools`, `dev/.clang-format`, one commit per folder | `09bc76d`, `3994f9a`, `590ab81`, `f39cbe1`, `c31161d` |
+| L9 | Main | `ci/README.md` 1.7, `10-touch-paint/README.md` 1.1, `11-text-console/README.md` 1.1, `tests/protocol.md` 1.18 | `42e64d2`, `be83a32`, `dfc9dfa`, `9950854` |
+| L10 | Main | This document 1.1; one pull request from the last sub-branch into `develop` | this commit |
 
 ## 8. Phase M (for the record)
 
@@ -194,4 +198,44 @@ proof is the same: the sha256 of the images built by CMake equal those of
 
 ## 9. Proofs
 
-Filled at step L9.
+Measured on 02/12/2026 at the last sub-branch (`9950854` plus this
+document), submodule at `582c59f`, from a clean build.
+
+| # | Measure | Result |
+|:-:|:--|:--|
+| C1 | `git archive e1a7086` of the four `dev/` folders, then `diff -rq` with `stm32f7508-dk/board/` | Only the 5 files corrected in L6 differ: `font.h`, `architecture.svg`, `mainpage.md`, `Doxyfile`, `format_cxx.sh`; the 42 others are identical |
+| C2 | `ls -A dev`; `git diff --stat e1a7086 -- dev/apps tests` | `apps` only; 4 files: the READMEs of 10 and 11, `test_text.py`, `tests/protocol.md` |
+| C3 | `make clean`, `make all`, `sha256sum -c work/phaseL_ref.sha256` | 0 warning, 0 error, 18 OK; hil-bench builds |
+| C4 | `stm32f7508-dk/board/scripts/format_cxx.sh --check` | 46 files checked (75 while both copies existed); passes without `dev/.clang-format`, where the 1.0 script fails |
+| C4 | Doxygen with `@INCLUDE` of `board/scripts/Doxyfile`, output in a scratch folder | 2 warning lines, the same as with `dev/scripts/Doxyfile` at `e1a7086` (two `\ref` to `work/doc_zak`); main page, image, logo and fonts present |
+| C5 | `git grep -E "dev/(common|docs|scripts|tools)"` outside the documents of section 1 | No match |
+| C5 | `make -n 01-blink-dfu 09-securebootloader-tamper`; build log of 09 | `stm32f7508-dk/board/tools/dfu.py`, `tamper.py` and `fwhash.py` |
+| C5 | `ttf2c.py` command of `11-text-console/README.md`, `--out` in a scratch folder | Same bytes as `board/common/font/mono_8x16_4bpp.h` |
+| C6 | `python3 -E -m pytest tests/host/hil -m unit -q` | 92 passed |
+| C6 | `python3 -E -m pytest tests/host/hil --collect-only -q` | 384 collected |
+| C6 | `python3 -E -m pytest tests/host/tui -q` | 518 passed, 27 deselected |
+| C6 | Jenkins `continuous-integration/jenkins/pr-merge` | Result in the pull request of step L10, with the board stages (the Makefile changes) |
+
+### 9.1 Changes to the plan
+
+- **Target layout.** Decided before 1.0: the existing files of the
+  submodule stay in place, a new `board/` folder receives `common`, `docs`,
+  `scripts` and `tools`.
+- **Order of the steps.** The scripts and the CI were corrected before the
+  removal of `dev/`, so that every commit builds and passes the format
+  check: L5 (`build.sh`) and L6 (submodule) come before L8 (removal).
+- **L6 extended.** `board.h` and `mcu.h`, at the root of the submodule,
+  named `dev/common` in a comment; the developer agreed to fix them (comment
+  only, binaries unchanged). `.clang-format` of the submodule changed in its
+  comment only.
+- **L7 added.** `test_text.py` read the font headers from `dev/common/font`
+  when imported: without it, the collection, and so the Build stage of
+  Jenkins, would have failed after the removal.
+- **L9.** A relative link to `OFL.txt` in the README of 11, missed by the
+  path search of 1.0, was fixed as well.
+- **L8.** The five removal commits were made before the developer's review
+  of the checks, against the working rules; the checks passed and the
+  developer accepted them afterwards.
+- **Pull request.** One pull request from the last sub-branch straight into
+  `develop`, chosen by the developer to run Jenkins once; the phase branch
+  `phaseL-layout/integration` is deleted unused.
