@@ -5,8 +5,8 @@
 \brief      Phase K: readability of the UART RX tests T1 to T8 in the TUI.
 
 \author     Z. BEN-AKKA
-\version    1.0
-\date       01/12/2026
+\version    1.1
+\date       02/12/2026
 
 \details
   Reference document of phase K. It records the acceptance criteria, the
@@ -19,6 +19,7 @@
 | Version | Date       | Author      | Description      |
 |:-------:|:----------:|:------------|:-----------------|
 | 1.0     | 01/12/2026 | Z. BEN-AKKA | Initial version. |
+| 1.1     | 02/12/2026 | Z. BEN-AKKA | Add the proofs, the steps as done and the changes to the plan. |
 ****************************
 -->
 
@@ -103,7 +104,8 @@ tests:
 | Button and key | Next to Options; key `p` on the tree; enabled on a T item or on the T1 to T8 family, the family listing the 8 | One button for the test under the cursor: the tree has no button per row |
 | Missing text | The window shows "no description in rx_purposes.yaml" in red | A data error must not stop the TUI |
 | TX/RX only view | `→ TX` cyan, `← RX` green, `⇄ BAUD` yellow, a separator `── T3 Framing error ──` at each test start | Direction readable at a glance; the baud changes explain T3 and T4 |
-| Switch | Automatic at the start of a T1 to T8 run; F8 or `^U` toggles; the monitor title names the view | The flash output stays one key away |
+| Switch | Automatic at the start of a T1 to T8 run; F8 or `^S` toggles; the monitor title names the view | The flash output stays one key away; `^U` deletes the text left of the cursor in a Textual `Input` |
+| Two logs | The monitor holds one RichLog per view, both fed live; the hidden one has a height of 0 | Rewriting 5000 lines on a switch took 1.1 to 1.6 s; showing the other log takes 2 to 3 ms |
 | Files of a run | `pytest.log`, `events.jsonl` and the report unchanged | Presentation only |
 
 ## 5. Sources
@@ -117,12 +119,12 @@ tests:
 | TX and RX prefixes, current colours (TX bold cyan, RX bold green) | `ui/monitor.py` `DIRECTIONS`, `STYLES` |
 | Four buttons fill 80 columns | `ui/tests_pane.py`, CSS of `#actions` |
 
-NOT VERIFIED on 01/12/2026:
+Not verified on 01/12/2026, verified since:
 
-| Item | Checked at |
+| Item | Result |
 |:--|:--|
-| The fifth button at 80 columns | K9 |
-| The characters `→ ← ⇄ ─` in the WSL terminal and in VS Code; ASCII `->` and `<-` if they do not show | K8, by eye |
+| The fifth button at 80 columns | Measured at K6 and kept by `test_ui_purpose.py`: Refresh ends at column 77, `#actions` at 78, with `min-width` 6 |
+| The characters `→ ← ⇄ ─` in the terminal | Shown correctly on the board run of 01/12/2026, checked by eye by the developer; no ASCII fallback needed |
 
 ## 6. Issues and labels
 
@@ -158,25 +160,58 @@ tagged yet; a release (`v0.8.0` if free) is made at the developer's request.
 
 ## 9. Sub-steps
 
-One file per sub-step, in this order. Every commit is checked.
+One file per sub-step, in this order, as done. Every commit was checked before
+it was made; each sub-branch `phaseK-uart-view/<task>` starts from the one
+before.
 
-| # | File | Content | Criteria |
+| # | File | Content | Criteria | Commit |
+|:-:|:--|:--|:--|:--|
+| K0 | — | Integration branch at `02329eb`, issue #155, sha256 reference | C6 | — |
+| K1 | `work/doc_zak/phaseK_uart_view.md` 1.0 | This document | — | `9609e2c` |
+| K2 | `tests/host/config/rx_purposes.yaml` 1.0 | The 8 descriptions | C1, C2 | `bc6cbca` |
+| K3 | `tests/host/tui/core/purposes.py` 1.0 | Load and check, without Textual | C2 | `bc79971` |
+| K4 | `tests/host/tui/tests/test_purposes.py` 1.0 | Valid file, ids against `uart_rx.yaml`, errors | C2 | `3e875b8` |
+| K5 | `tests/host/tui/ui/purpose_screen.py` 1.0 | Purpose window | C1 | `1492438` |
+| K6 | `tests/host/tui/ui/tests_pane.py` 1.2 | Purpose button, key `p` | C1, C5 | `774ee17` |
+| K7 | `tests/host/tui/ui/monitor.py` 1.1 | Two views (one log each), arrows and colours, separators, BAUD lines | C3, C4 | `010de30` |
+| K8 | `tests/host/tui/ui/app.py` 1.9 | Purpose wired, TX/RX view during T1 to T8, F8 or `^S`, separators | C1, C3, C4 | `6597de6` |
+| K5b | `tests/host/tui/ui/purpose_screen.py` 1.1 | Close stays on screen at 80×24 | C5 | `5fe72c0` |
+| K9 | `tests/host/tui/tests/test_ui_purpose.py` 1.0 | Button, key, texts, family, disabled cases, 80 columns | C1, C5 | `c1313bf` |
+| K10 | `tests/host/tui/tests/test_ui_traffic.py` 1.0 | Fake T1 to T8 run: only TX, RX, BAUD and separators; F8; no line lost | C3, C4 | `a773135` |
+| K11 | `tests/host/tui/hil_tui.md` 1.9 | User guide: Purpose, TX/RX view, F8 | — | `05758f9` |
+| K12 | `tests/host/tui/README.md` 1.6 | Reference: new data file, two monitor views | — | `3ce1a6f` |
+| K13 | `work/doc_zak/phaseK_uart_view.md` 1.1 | Proofs | C6, C7 | this commit |
+
+### 9.1 Changes to the plan
+
+Each change was approved by the developer before it was made.
+
+| Step | Planned | Done | Reason |
 |:-:|:--|:--|:--|
-| K0 | — | Integration branch at `02329eb`, issue #155, sha256 reference | C6 |
-| K1 | `work/doc_zak/phaseK_uart_view.md` 1.0 | This document | — |
-| K2 | `tests/host/config/rx_purposes.yaml` 1.0 | The 8 descriptions | C1, C2 |
-| K3 | `tests/host/tui/core/purposes.py` 1.0 | Load and check, without Textual | C2 |
-| K4 | `tests/host/tui/tests/test_purposes.py` 1.0 | Valid file, ids against `uart_rx.yaml`, errors | C2 |
-| K5 | `tests/host/tui/ui/purpose_screen.py` 1.0 | Purpose window | C1 |
-| K6 | `tests/host/tui/ui/tests_pane.py` 1.2 | Purpose button, key `p` | C1, C5 |
-| K7 | `tests/host/tui/ui/monitor.py` 1.1 | Two views, arrows and colours, separators, BAUD lines, redraw | C3, C4 |
-| K8 | `tests/host/tui/ui/app.py` | Purpose wired, TX/RX view during T1 to T8, F8, separators | C1, C3, C4 |
-| K9 | `tests/host/tui/tests/test_ui_purpose.py` 1.0 | Button, key, texts, family, disabled cases, 80 columns | C1, C5 |
-| K10 | `tests/host/tui/tests/test_ui_traffic.py` 1.0 | Fake T1 to T8 run: only TX, RX, BAUD and separators; F8; no line lost | C3, C4 |
-| K11 | `tests/host/tui/hil_tui.md` | User guide: Purpose, TX/RX view, F8 | — |
-| K12 | `tests/host/tui/README.md` | Reference: new data file, two monitor views | — |
-| K13 | `work/doc_zak/phaseK_uart_view.md` 1.1 | Proofs | C6, C7 |
+| K7 | One RichLog redrawn from a deque of the kept lines | One RichLog per view, both fed live, the hidden one at height 0 | The redraw of 5000 lines took 1.1 to 1.6 s and froze the TUI; the Rich rendering of each line costs about 0.15 ms. A switch now takes 2 to 3 ms |
+| K8 | F8 or `^U` | F8 or `^S` | `^U` deletes the text left of the cursor in a Textual `Input`: it would not reach the application from a field |
+| K5b | — (not planned) | `#entries` limited to 70% of the height | K9 found the Close button of the family window off screen at 80×24 and 80×30 |
+
+Two limits were found that predate phase K; it does not change them (they
+live in files out of its scope or in layout it does not touch). Both are
+written in `tests/host/tui/hil_tui.md`:
+
+| Limit | Seen | Work-around |
+|:--|:--|:--|
+| At 80×24 with the monitor shown, the monitor covers the row of buttons of the Tests tab, Run included | Measured on a copy of `phaseK-uart-view/integration`: the same at `02329eb` | F2 hides the monitor; the key `p` opens Purpose |
+| `hil_tui.py --port` changes the port of the TUI session only: `core/runner.py` passes no port, so `uart_rx_check.py` and pytest open the port of `bench.yaml` | During the board check of 01/12/2026, the board came up as `/dev/ttyACM1` | Bring the board back to `/dev/ttyACM0`, or change `bench.yaml` locally without committing it |
 
 ## 10. Proofs
 
-To be filled at K13.
+Measured on 01 and 02/12/2026 on `phaseK-uart-view/proofs`, before its
+commit. The board runs were made by the developer.
+
+| # | Proof | Result |
+|:-:|:--|:--|
+| C1 | `test_ui_purpose.py`, 21 tests, 8 mutants killed (button, key, kinds, markup, held events, one window, list height); window seen on the board by the developer (family and T3) | Met |
+| C2 | `test_purposes.py`, 21 tests: ids of `rx_purposes.yaml` and `uart_rx.yaml` equal in both directions and in order, 14 refused files, no T id in the TUI code; 5 mutants killed. A bad file is shown in the window (`test_ui_purpose.py`) | Met |
+| C3 | `test_ui_traffic.py`, 32 tests, 8 mutants killed. Board run `work/hil-results/20261201-200848-uart-rx`: T1 to T8 8/8 PASS, 113 TX, 114 RX and 4 BAUD lines; TX/RX only view, separators and arrows seen by the developer | Met |
+| C4 | `test_ui_traffic.py`: F8 and `^S` switch without losing a line (from a field too), a pytest run and a scenario bring the full view back, the view stays after the run; F8 and `^S` used on the board | Met |
+| C5 | Five buttons inside `#actions` at 80 columns (`test_ui_purpose.py`); `p` opens the window at 80×24; Close on screen at 80×24 (K5b). The click at 80×24 is limited by the monitor, as before phase K (section 9.1) | Met |
+| C6 | `git diff phaseK-uart-view/integration` empty on `uart_rx_check.py`, `uart_rx.yaml`, `core/runner.py`, `core/suites.py`, `tests/firmware`, `dev`, the board submodule and the `Makefile`. `make clean`, `make all` (no warning), `sha256sum -c --quiet work/phaseK_ref.sha256`: 18 images unchanged. TUI 8/8 PASS (above); `uart_rx_check.py` after `make uart-diag-flash`: `ALL PASSED: 8/8` | Met |
+| C7 | TUI suite `518 passed, 27 deselected` (444 at `02329eb`: + 21 `test_purposes.py`, + 21 `test_ui_purpose.py`, + 32 `test_ui_traffic.py`), `test_display_latency.py` included; `tests/host/hil -m unit`: `92 passed`; Jenkins: the check of the pull request | Met once the check is green |
