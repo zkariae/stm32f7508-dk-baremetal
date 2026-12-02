@@ -60,6 +60,17 @@ connection; one box at a time, a new event updates it in place.
 Recover and Connect stay active under the box (a modal screen stops the
 application keys otherwise); their actions check the state, as from the bar.
 
+The Purpose button or the key p of the Tests tab opens the Purpose window
+(ui/purpose_screen.py) with the texts of core/purposes.py, run or not; a bad
+purposes file shows its error there and stops nothing. While it is open the
+run events wait, as under the Yes or No box.
+
+The monitor has two views (ui/monitor.py): all lines, and TX/RX only. A T1-T8
+run switches it to TX/RX only and a pytest run or a scenario back to all
+lines; the view stays after the run, and F8 (or ctrl+s) switches it by hand.
+During T1-T8 each test start adds a separator with the id and title of the
+test, taken from the discovery, and a BAUD line shows a baud rate change.
+
 The monitor is shown by default; F2 hides it and the tabs take the whole
 height. Each F key also has a ctrl key, since the VS Code terminal keeps F5
 and F6 for itself. Its handler stays attached, so lines keep arriving while
@@ -73,8 +84,8 @@ has no frame, the screen behind it turns dark blue and No keeps the focus.
 The command palette (ctrl+p) still offers the Textual themes; a dark one
 brings back the Textual palette, since ANSI replaces only the light one.
 
-Version: 1.8
-Date: 23/11/2026
+Version: 1.9
+Date: 01/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -86,6 +97,7 @@ History:
   1.6  15/11/2026  F6/ctrl+b works under the Connection box and closes it.
   1.7  16/11/2026  The run refresh timer does nothing once the screens are gone, at exit.
   1.8  23/11/2026  Run options of the pytest runs: Options window, kept from one run to the next.
+  1.9  01/12/2026  Purpose window of the UART RX tests; TX/RX only monitor view during T1-T8, F8 toggles it.
 """
 
 import collections
@@ -105,7 +117,7 @@ from textual.widgets import Button, Footer, Label, Static, TabbedContent, TabPan
 
 from adapters.board import parse_banner  # tests/host/hil is on the path once core.session is imported
 from adapters.outcomes import HilOutcome
-from core import report, run_options
+from core import purposes, report, run_options
 from core.catalog import Catalog
 from core.runner import RESULTS, Run
 from core.scenario import ScenarioError, load as load_scenario
@@ -113,10 +125,11 @@ from core.session import Session, State
 from core.suites import SCENARIOS_DIR, discover_all
 from ui import theme
 from ui.commands_pane import CommandsPane
-from ui.monitor import DIRECTIONS, Monitor, MonitorHandler, MonitorLine, attach, detach
+from ui.monitor import Monitor, MonitorHandler, MonitorLine, attach, detach, split_traffic
 from ui.options_screen import OptionsScreen
 from ui.progress_box import ProgressBox
-from ui.tests_pane import TestsPane
+from ui.purpose_screen import PurposeScreen
+from ui.tests_pane import TestsPane, item_key
 
 STATE_STYLES = {
     State.DISCONNECTED: "bold white on grey30",
@@ -266,12 +279,15 @@ class HilApp(App):
         Binding("f5,ctrl+n", "connect", "Connect", key_display="F5/^N"),
         Binding("f6,ctrl+b", "disconnect", "Disconnect", key_display="F6/^B"),
         Binding("f7,ctrl+r", "recover", "Recover", key_display="F7/^R"),
+        # ctrl+u would be lost in the fields: Input deletes the text left of the cursor with it
+        Binding("f8,ctrl+s", "toggle_view", "View", key_display="F8/^S"),
         Binding("ctrl+q,ctrl+l", "quit", "Quit", key_display="^Q/^L", priority=True),
     ]
 
     def __init__(self, bench: dict, catalog: Catalog, session_factory=Session, port: str | None = None,
                  run_factory=Run, scenarios_dir=SCENARIOS_DIR, discover=discover_all,
-                 options_file=run_options.DEFAULT_FILE, environ=os.environ):
+                 options_file=run_options.DEFAULT_FILE, environ=os.environ,
+                 purposes_file=purposes.DEFAULT_FILE):
         super().__init__()
         self.bench = bench
         self.catalog = catalog
@@ -283,6 +299,9 @@ class HilApp(App):
         self.environ = environ
         self.options = None  # RunOptions, or None with a bad options file
         self.option_values = {}  # Values of the next pytest run
+        self.purposes_file = purposes_file
+        self.purposes = purposes.empty()  # Texts of the Purpose window
+        self.purposes_error = ""  # Why the purposes file could not be loaded
         self.port = port or bench["serial"]["port"]
         self.session = None
         self.handler = None
@@ -317,7 +336,7 @@ class HilApp(App):
             with TabPane("Tests", id=TAB_TESTS):
                 yield TestsPane()
         monitor = Monitor()
-        monitor.border_title = "Monitor (F2/^T)"
+        monitor.set_base_title("Monitor (F2/^T, F8/^S)")
         yield monitor
         yield Footer()
 
@@ -329,6 +348,7 @@ class HilApp(App):
         self.pane = self.query_one(CommandsPane)
         self.tests = self.query_one(TestsPane)
         self._load_options()
+        self._load_purposes()
         self.handler = MonitorHandler(lambda line: self.call_from_thread(self._monitor_line, line))
         attach(self.handler)
         self.session = self.session_factory(self.bench, self._from_session, port=self.port)
@@ -564,6 +584,16 @@ class HilApp(App):
             self.option_values = values
             self.tests.set_options(self.options.text(values))
 
+    def _load_purposes(self) -> None:
+        try:
+            self.purposes, self.purposes_error = purposes.load(self.purposes_file), ""
+        except purposes.PurposesError as error:  # Shown in the Purpose window; the TUI goes on
+            self.purposes, self.purposes_error = purposes.empty(), str(error)
+
+    def on_tests_pane_purpose(self, message: TestsPane.Purpose) -> None:
+        if not self.quitting and not isinstance(self.screen, PurposeScreen):
+            self.push_screen(PurposeScreen(message.heading, message.items, self.purposes, self.purposes_error))
+
     def on_tests_pane_run(self, message: TestsPane.Run) -> None:
         if self.busy or self.quitting:
             return
@@ -601,6 +631,7 @@ class HilApp(App):
     def _start_run(self, build, kind: str, title: str) -> None:
         try:
             self.active_run = build(self._from_run)
+            self.monitor.set_view("traffic" if kind == "rx_check" else "all")
             self.tests.start_run(kind, title)
             self.tests.set_running(True)
             self.active_run.start()
@@ -632,7 +663,7 @@ class HilApp(App):
         """
         if not self.screen_stack:  # The application is closing: no screen left to update
             return
-        if isinstance(self.screen, ConfirmScreen):
+        if isinstance(self.screen, (ConfirmScreen, PurposeScreen)):
             return
         for _ in range(min(len(self.run_events), RUN_BATCH)):
             self._run_event(self.run_events.popleft())
@@ -642,16 +673,27 @@ class HilApp(App):
         kind = event.get("event")
         if kind == "log":
             self.monitor.add(self._run_line(event))
+        elif kind == "test_start":
+            self._separator(event)
         elif kind == "run_end":
             self._run_over(event)
+
+    def _separator(self, event: dict) -> None:
+        """A T1-T8 test starts: a monitor line with its id and title, from the discovery."""
+        family, test_id = item_key(str(event.get("nodeid") or ""))
+        if family != "rx_check" or not test_id:
+            return
+        item = self.tests.items.get((family, test_id))
+        text = f"{test_id} {item.title}" if item is not None and item.title else test_id
+        self.monitor.add(MonitorLine(event.get("t", time.time()), "TEST", text))
 
     @staticmethod
     def _run_line(event: dict) -> MonitorLine:
         """Monitor line of a run log event, with the time of its record."""
         text, logger = str(event.get("text", "")), str(event.get("logger", ""))
-        head, _, rest = text.partition("  ")
-        if head in DIRECTIONS and rest:
-            return MonitorLine(event.get("t", time.time()), head, rest)
+        traffic = split_traffic(text)
+        if traffic is not None:
+            return MonitorLine(event.get("t", time.time()), *traffic)
         level = event.get("level", "INFO")
         kind = "ERROR" if level in ("ERROR", "CRITICAL") else "WARN" if level == "WARNING" else "INFO"
         return MonitorLine(event.get("t", time.time()), kind, f"{logger.rpartition('.')[2]}: {text}")
@@ -782,6 +824,10 @@ class HilApp(App):
     def action_toggle_monitor(self) -> None:
         """Show or hide the monitor; lines keep arriving while it is hidden."""
         self.monitor.display = not self.monitor.display
+
+    def action_toggle_view(self) -> None:
+        """All lines or TX/RX only; both views keep receiving their lines."""
+        self.monitor.toggle_view()
 
     def action_switch_tab(self) -> None:
         tabs = self.query_one("#tabs", TabbedContent)
