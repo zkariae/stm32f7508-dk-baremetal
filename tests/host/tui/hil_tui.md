@@ -5,8 +5,8 @@
 \brief      Commands and keys of the HIL bench TUI, and its pytest event stream.
 
 \author     Z. BEN-AKKA
-\version    1.8
-\date       23/11/2026
+\version    1.9
+\date       02/12/2026
 
 \section tui_hil_tui_md_version_history Version history
 | Version | Date       | Author      | Description      |
@@ -20,6 +20,7 @@
 | 1.6     | 13/11/2026 | Z. BEN-AKKA | Add the dialog look, the command palette and the progress box. |
 | 1.7     | 17/11/2026 | Z. BEN-AKKA | Add Disconnect to the keys under the Connection box. |
 | 1.8     | 23/11/2026 | Z. BEN-AKKA | Add the Options window and the operator tests. |
+| 1.9     | 02/12/2026 | Z. BEN-AKKA | Add the Purpose window and the TX/RX only view of the monitor. |
 ****************************
 -->
 
@@ -38,6 +39,9 @@ program may hold it.
 | `python3 tests/host/tui/hil_tui.py --catalog FILE` | Uses another command catalogue (default `tests/host/config/commands.yaml`) |
 | `python3 tests/host/tui/hil_tui.py --help` | Shows the options |
 
+`--port` changes the port of the TUI session only: the T1–T8 and pytest runs
+open the port of `bench.yaml`.
+
 The script runs from any folder. Exit code 0 after Quit; exit code 2 with one
 line on stderr when Textual is missing, `bench.yaml` is unusable or the
 catalogue is invalid. Install Textual with
@@ -51,6 +55,7 @@ catalogue is invalid. Install Textual with
 | F6 or ctrl+b | Disconnect: closes the port, no reset |
 | F7 or ctrl+r | Recover after a lost session or an unknown image |
 | F2 or ctrl+t | Shows or hides the monitor |
+| F8 or ctrl+s | Switches the monitor between all lines and TX/RX only |
 | F3 or ctrl+o | Switches between the Commands and Tests tabs |
 | F4 or ctrl+y | Export: writes the report of the last run |
 | ctrl+q or ctrl+l | Quit and free the port; during a run, asks first |
@@ -58,6 +63,8 @@ catalogue is invalid. Install Textual with
 | Enter in a field | Sends the command, as the Send button does |
 | Space in the test tree | Marks or unmarks a test, a file or a family |
 | Enter in the test tree | Opens or closes a node |
+| p in the test tree | Purpose of the T1–T8 test or family under the cursor |
+| Escape or Enter in the Purpose window | Closes it |
 | Escape in a confirmation | Answers No |
 | Escape in the Options window | Cancels; Enter in a field is OK |
 | Escape or Enter in a progress box | Closes a box that does not close by itself |
@@ -95,6 +102,8 @@ The message line under the box keeps the details.
 The tree lists the pytest files and tests of `tests/host/hil`, T1-T8 of
 `uart_rx.yaml` and the scenarios of `tests/host/tui/scenarios/`, read again on
 Refresh. A run covers one family; "Will run" shows what Run starts.
+At 80×24 with the monitor shown, the monitor covers the row of buttons:
+press F2 to hide it, or p for Purpose.
 
 | Selection | Run |
 |:--|:--|
@@ -106,7 +115,7 @@ Refresh. A run covers one family; "Will run" shows what Run starts.
 | During and after a run | Behaviour |
 |:--|:--|
 | Start (pytest, T1-T8) | The TUI closes the port, the run opens it |
-| Live | Counters, current test, one line per test, TX and RX in the monitor (5 updates per second) |
+| Live | Counters, current test, one line per test, TX and RX in the monitor (5 updates per second); during T1–T8 the monitor shows TX/RX only, with one separator per test |
 | Stop | SIGINT to the run; during a flash it waits for the flash end, a second Stop kills it at once |
 | End of a pytest run | The TUI connects again |
 | End of T1-T8, or a Stop forced during a flash | `UNKNOWN_IMAGE`; the TUI offers to flash hil-bench, then connects |
@@ -141,6 +150,51 @@ To play the touch operator tests (`cases/test_touch.py`):
 With the operator option, a run of the whole suite waits for the operator too:
 clear it before leaving the board. A TUI started with a variable set, such as
 `HIL_OPERATOR=1 python3 tests/host/tui/hil_tui.py`, opens with that option.
+
+### Purpose of T1–T8
+
+The Purpose button, next to Options, or the key p in the tree, shows what
+the T test under the cursor proves. On the family "UART RX T1-T8" the window
+lists the eight tests. Purpose is grey on the pytest and scenario nodes.
+
+| Line | Content |
+|:--|:--|
+| Id and title | From `uart_rx.yaml`, as in the tree |
+| Purpose | What the test proves |
+| Checks | What it sends or does |
+| Expected | What the board must answer |
+| Runs after | The tests it needs first, for T7 only |
+
+The texts come from `tests/host/config/rx_purposes.yaml`, one entry per id of
+`uart_rx.yaml`; a changed test needs its entry updated there. A test without
+an entry shows "no description" in red, and an unreadable file shows its
+error at the top of the window: the TUI goes on. Purpose also works during a
+run; the display of the run waits while the window is open and catches up
+when it closes.
+
+### Monitor during T1–T8
+
+The monitor has two views; its title names the one shown.
+
+| View | Lines |
+|:--|:--|
+| all lines | Every line: flash output, session, TX, RX, warnings |
+| TX/RX only | `→ TX` in cyan, `← RX` in green, `⇄ BAUD` in yellow for a baud rate change, and `── T3 Framing error ──` at the start of each test |
+
+A T1–T8 run switches to TX/RX only; a pytest run or a scenario switches back
+to all lines. The view stays after the run, and F8 or ctrl+s switches it at
+any time. Both views keep receiving their lines, the last 5000 each, so a
+switch loses nothing. T3 in TX/RX only:
+
+```text
+── T3 Framing error ──
+13:00:03.123 ⇄ BAUD 9600
+13:00:04.123 → TX   \x00
+13:00:05.123 ← RX   [FE]
+13:00:06.123 ⇄ BAUD 115200
+13:00:07.123 → TX   RECOVERY_OK
+13:00:08.123 ← RX   RECOVERY_OK
+```
 
 ## Report
 
