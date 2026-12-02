@@ -5,9 +5,10 @@ in the CAPS list (section 3.4); the text fixture also sends LCD_INIT and
 fills the screen with green. The text and its background use two other
 colours, whose components all differ: a pixel left unwritten, or a component
 taken from the wrong colour, is seen. The expected pixels are computed here:
-the glyphs are read from the generated font headers of dev/common/font, in
-the layout of section 6.25, and each level is blended with the formula of
-that section. The firmware's drawing code is never used.
+the glyphs are read from the generated font headers of
+stm32f7508-dk/board/common/font, in the layout of section 6.25, and each
+level is blended with the formula of that section. The firmware's drawing
+code is never used.
 
 A cell is read back with LCD_PIXEL, with the pixels around it: a glyph in
 both fonts (space, the densest @, W, g which goes down to the last row, and
@@ -22,11 +23,12 @@ Not tested: the light of the panel (section 6.12, note), each of the 95
 glyphs (the headers are checked when they are generated), and memory past
 the framebuffer, which LCD_PIXEL cannot read.
 
-Version: 1.0
-Date: 26/11/2026
+Version: 1.1
+Date: 02/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  26/11/2026  Initial version.
+  1.1  02/12/2026  Font headers read from the board submodule.
 """
 
 import re
@@ -39,7 +41,7 @@ from cases.expected import LCD_CELL_HEIGHT, LCD_CELL_WIDTH, LCD_HEIGHT, LCD_TEXT
 pytestmark = pytest.mark.lcd
 
 TEXT_COMMANDS = ("LCD_INIT", "LCD_FILL", "LCD_PIXEL", "LCD_TEXT")
-FONT_DIR = Path(__file__).resolve().parents[4] / "dev" / "common" / "font"
+FONT_DIR = Path(__file__).resolve().parents[4] / "stm32f7508-dk" / "board" / "common" / "font"
 FIRST_CODE, LAST_CODE = 0x20, 0x7E
 LEVEL_MAX = 15
 
