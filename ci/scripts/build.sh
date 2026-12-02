@@ -6,8 +6,8 @@
 # \brief      Run the CI checks that need no board.
 #
 # \author     Z. BEN-AKKA
-# \version    1.1
-# \date       09/11/2026
+# \version    1.2
+# \date       02/12/2026
 #
 # \details
 #   Build stage of the Jenkins pipeline (ci/README.md section 4), also run by
@@ -26,6 +26,7 @@
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 03/11/2026 | Z. BEN-AKKA | Initial version. |
 # | 1.1     | 09/11/2026 | Z. BEN-AKKA | Run the TUI tests (catalogue against hil_protocol.h). |
+# | 1.2     | 02/12/2026 | Z. BEN-AKKA | Format check with the script of the board submodule. |
 # ****************************
 # */
 
@@ -42,7 +43,7 @@ echo "build.sh: make all"
 make all
 
 echo "build.sh: format check"
-dev/scripts/format_cxx.sh --check
+stm32f7508-dk/board/scripts/format_cxx.sh --check
 
 # Adapters against the fake firmware (tests/host/hil/unit), no board
 echo "build.sh: unit tests"
