@@ -1,7 +1,7 @@
 """Host tests of the event plugin, the scenarios, the discovery and the runner (C2, C3, C4, C5).
 
 No board. Each test writes its own fake files in tmp_path: pytest test files
-with a pytest.ini, a fake make and a fake uart_rx_check.py, scenario YAML
+with a pytest.ini, a fake cmake and a fake uart_rx_check.py, scenario YAML
 files. The runs go to tmp_path, never to work/hil-results.
 
   - plugins/hil_events.py: a real pytest run of fake tests covering every
@@ -12,25 +12,27 @@ files. The runs go to tmp_path, never to work/hil-results.
     junit.xml of the installed pytest and the pytest summary (C3), each
     teardown error case in its own run; Stop during a test,
     during a fake flash (deferred) and twice during it (forced), with the
-    process group checked gone (C2); T1-T8 with fake scripts; scenario runs;
+    process group checked gone (C2); T1-T8 with fake scripts, and the
+    CMake steps of T1-T8 with and without a configured build folder; scenario runs;
     the run options reach the pytest process, run.json and the report.
   - core/scenario.py: the step outcomes, the exit codes and the refused files;
     a colour name of the args is sent as its value, one in expect stays text.
   - core/suites.py: the UART RX plan, the collection of tests/host/hil (no
     total written here, C5) and a broken collection kept in its family.
 
-Not tested here: the board, the real flash, make and the real
+Not tested here: the board, the real flash, cmake and the real
 uart_rx_check.py (checked by hand on the board in E20), and the display
 (tests_pane.py).
 
-Version: 1.3
-Date: 27/11/2026
+Version: 1.4
+Date: 02/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
   1.1  11/11/2026  Test Totals by the junit.xml rule of pytest before and from 9.1, and each teardown error case.
   1.2  23/11/2026  Test the run options: environment of the run, run.json and report line.
   1.3  27/11/2026  Test the colour names in the scenario args.
+  1.4  02/12/2026  CMake steps of T1-T8, RUN cmake events.
 """
 
 import json
@@ -51,7 +53,7 @@ from adapters.outcomes import UnexpectedReset
 from adapters.serial_adapter import Response
 from core import report as reports
 from core.catalog import DEFAULT_COLORS, load as load_catalog
-from core.runner import PLUGINS_DIR, REPO, Run, Totals, junit_counts_teardown_once
+from core.runner import PLUGINS_DIR, REPO, Run, Totals, junit_counts_teardown_once, rx_steps
 from core.scenario import ScenarioError, load, load_all, run as play_scenario
 from core.suites import SuitesError, discover_all, discover_pytest, discover_rx, discover_scenarios, rx_selection
 
@@ -224,14 +226,14 @@ log = logging.getLogger("hil.programmer")
 
 
 def test_flash():
-    log.info("RUN make hil-bench-flash")
+    log.info("RUN cmake hil-bench-flash")
     time.sleep({FLASH})
-    log.info("RUN make reset")
+    log.info("RUN cmake reset")
     time.sleep(30)
 '''
 
-FAKE_MAKE = f'''\
-"""Fake make: three lines, slow for a -flash target; exit 2 for a target named fail."""
+FAKE_CMAKE = f'''\
+"""Fake cmake --build: three lines, slow for a -flash target; exit 2 for a target named fail."""
 import sys
 import time
 
@@ -574,7 +576,7 @@ def test_runner_pytest_stop_deferred_during_flash(tmp_path):
     assert run.verdict == "INTERRUPTED" and not run.forced and not run.deferred
     assert [text.split(":")[0] for text in notes(run)] == ["Stop deferred", "Flash over"]
     texts = [event.get("text") for event in run.seen]
-    assert "RUN make reset" in texts  # The flash ended before the SIGINT
+    assert "RUN cmake reset" in texts  # The flash ended before the SIGINT
     assert group_gone(run)
 
 
@@ -588,7 +590,7 @@ def test_runner_pytest_second_stop_forces(tmp_path):
     finish(run)
     assert time.monotonic() - started < 1.0
     assert run.verdict == "INTERRUPTED" and run.forced
-    assert "RUN make reset" not in [event.get("text") for event in run.seen]
+    assert "RUN cmake reset" not in [event.get("text") for event in run.seen]
     assert any(text.startswith("Stop forced") for text in notes(run))
     assert run.seen[-1]["forced"] is True
     assert group_gone(run)
@@ -598,11 +600,12 @@ def test_runner_pytest_second_stop_forces(tmp_path):
 
 @pytest.fixture
 def fakes(tmp_path):
-    return write(tmp_path / "fakes", {"fake_make.py": FAKE_MAKE, "fake_rx.py": FAKE_RX})
+    return write(tmp_path / "fakes", {"fake_cmake.py": FAKE_CMAKE, "fake_rx.py": FAKE_RX})
 
 
 def rx_run(tmp_path, fakes, mode="pass", reset="reset"):
-    commands = [[PY, str(fakes / "fake_make.py"), "uart-diag-flash"], [PY, str(fakes / "fake_make.py"), reset],
+    commands = [[PY, str(fakes / "fake_cmake.py"), "--target", "uart-diag-flash"],
+                [PY, str(fakes / "fake_cmake.py"), "--target", reset],
                 [PY, str(fakes / "fake_rx.py"), mode]]
     return make_run(tmp_path, "rx_check", selection=["T1", "T3"], rx_commands=commands)
 
@@ -633,7 +636,8 @@ def test_runner_rx_stream_format(tmp_path, fakes):
     assert all(set(event) == REPORT_KEYS for event in events if event["event"] == "report")
     logs = [(event["logger"], event["text"]) for event in events if event["event"] == "log"]
     assert sum(logger == "hil.serial" for logger, _ in logs) == 6
-    assert ("hil.programmer", "RUN make uart-diag-flash") in logs and ("hil.programmer", "RUN make reset") in logs
+    assert ("hil.programmer", "RUN cmake uart-diag-flash") in logs and ("hil.programmer", "RUN cmake reset") in logs
+    assert ("hil.programmer", "cmake reset: reset line 0") in logs
     assert ("rx_check", "CHECK T7: LD1 keeps blinking at 2 Hz (visual)") in logs
     assert [event for event in run.seen if event["event"] != "run_end"
             and event.get("logger") != "tui.runner"] == events  # on_event got the same stream
@@ -665,11 +669,11 @@ def test_runner_rx_stop_deferred_during_flash(tmp_path, fakes):
     finish(run)
     assert run.verdict == "INTERRUPTED" and not run.forced
     texts = [event.get("text", "") for event in run.seen]
-    assert "RUN make reset" not in texts and not any(text.startswith("TX ") for text in texts)
+    assert "RUN cmake reset" not in texts and not any(text.startswith("TX ") for text in texts)
     assert rx_reports(run) == []
 
 
-def test_runner_rx_make_failure(tmp_path, fakes):
+def test_runner_rx_build_failure(tmp_path, fakes):
     run = rx_run(tmp_path, fakes, reset="fail")
     run.start()
     finish(run)
@@ -677,6 +681,17 @@ def test_runner_rx_make_failure(tmp_path, fakes):
     assert any("failed with exit status 2" in text for text in notes(run))
     assert rx_reports(run) == []
     assert not any(event.get("text", "").startswith("TX ") for event in run.seen)
+
+
+def test_rx_steps(tmp_path):
+    build = tmp_path / "work" / "build" / "board-x"
+    flash = ["cmake", "--build", str(build), "--target", "uart-diag-flash"]
+    reset = ["cmake", "--build", str(build), "--target", "reset"]
+    # A fresh checkout: the preset is configured first
+    assert rx_steps("board-x", build) == [["cmake", "-S", str(REPO), "--preset", "board-x"], flash, reset]
+    build.mkdir(parents=True)
+    (build / "CMakeCache.txt").write_text("")
+    assert rx_steps("board-x", build) == [flash, reset]
 
 
 # Runner: scenarios
