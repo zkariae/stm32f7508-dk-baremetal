@@ -5,8 +5,8 @@
 \brief      HIL firmware-to-host protocol specification.
 
 \author     Z. BEN-AKKA
-\version    1.17
-\date       30/11/2026
+\version    1.18
+\date       02/12/2026
 
 \details
   Specifies the HIL host-firmware serial interface, including record syntax,
@@ -36,6 +36,7 @@
 | 1.15    | 26/11/2026 | Z. BEN-AKKA | Specify TOUCH_DRAW (section 6.26); protocol 1.6. |
 | 1.16    | 26/11/2026 | Z. BEN-AKKA | TOUCH_DRAW is a drawing mode, started and stopped (section 6.26); protocol 1.6. |
 | 1.17    | 30/11/2026 | Z. BEN-AKKA | Specify the DATA record and QSPI_DUMP (section 6.27); protocol 2.0. |
+| 1.18    | 02/12/2026 | Z. BEN-AKKA | Font header paths in the board submodule (section 6.25); protocol unchanged. |
 ****************************
 -->
 
@@ -1186,8 +1187,8 @@ the font:
 
 | `font` | File | Bytes per glyph | Bytes per row | Level of a pixel |
 |:--|:--|--:|--:|:--|
-| `1bpp` | `dev/common/font/mono_8x16_1bpp.h` | 16 | 1 | 15 if its bit is 1, 0 if it is 0 |
-| `4bpp` | `dev/common/font/mono_8x16_4bpp.h` | 64 | 4 | The value of its 4 bits |
+| `1bpp` | `stm32f7508-dk/board/common/font/mono_8x16_1bpp.h` | 16 | 1 | 15 if its bit is 1, 0 if it is 0 |
+| `4bpp` | `stm32f7508-dk/board/common/font/mono_8x16_4bpp.h` | 64 | 4 | The value of its 4 bits |
 
 The glyphs follow each other in the order of their codes, from 0x20 to 0x7E.
 The rows of a glyph are stored from the top, the pixels of a row from the
