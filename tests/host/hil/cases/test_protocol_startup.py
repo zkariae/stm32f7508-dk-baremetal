@@ -1,14 +1,15 @@
 """Readiness banner and reset cause: protocol.md sections 4.1 and 4.2.
 
-Each test starts its own session. make reset drives NRST, so the banner
-reports PIN; make reset-sw writes SYSRESETREQ, which also drives NRST, so
+Each test starts its own session. The reset target drives NRST, so the banner
+reports PIN; the reset-sw target writes SYSRESETREQ, which also drives NRST, so
 the banner reports SW with both SFTRSTF and PINRSTF set (section 4.2 note).
 
-Version: 1.0
-Date: 26/10/2026
+Version: 1.1
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  26/10/2026  Initial version.
+  1.1  03/12/2026  Docstring: reset and reset-sw are CMake targets.
 """
 
 import pytest
