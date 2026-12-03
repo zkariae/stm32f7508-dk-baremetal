@@ -5,7 +5,7 @@
 \brief      Phase N: Doxygen navigation by layer.
 
 \author     Z. BEN-AKKA
-\version    1.0
+\version    1.1
 \date       03/12/2026
 
 \details
@@ -16,9 +16,10 @@
   not in this file.
 
 \section phaseN_doxygen_md_version_history Version history
-| Version | Date       | Author      | Description      |
-|:-------:|:----------:|:------------|:-----------------|
-| 1.0     | 03/12/2026 | Z. BEN-AKKA | Initial version. |
+| Version | Date       | Author      | Description                                       |
+|:-------:|:----------:|:------------|:--------------------------------------------------|
+| 1.0     | 03/12/2026 | Z. BEN-AKKA | Initial version.                                  |
+| 1.1     | 03/12/2026 | Z. BEN-AKKA | Proofs of the criteria and changes to the plan.   |
 ****************************
 -->
 
@@ -98,6 +99,10 @@ What the N0 prototype showed on Doxygen 1.9.1, and the choices it led to:
 - **Files go into a group with `\ingroup` in their `\file` block**, placed
   before `\author`. Only the headers of the drivers and of the text modules
   are grouped; their `.c` files stay under Files.
+- **A page put in a group loses its paragraph breaks** (Doxygen 1.9.1
+  joins them without a space). The `\page` block of each application is
+  therefore one paragraph: the brief, then `Source: <app>/main.c.`, then
+  for 07, 10 and 11 one more sentence.
 - `PREDEFINED += "_Static_assert(x,y)="` removes the false function.
 - The groups are defined in `stm32f7508-dk/board/docs/groups.md`.
 - Known leftover: `mainpage.md` and `groups.md` appear in the file list.
@@ -147,17 +152,42 @@ Main repository:
 | # | Where | Content | Commits |
 |:--|:--|:--|:--|
 | N0 | Scratchpad | Prototype on copies: 0 warning, tree of section 2. Done 03/12/2026, no commit | — |
-| N1 | Main | Issue #164; this document 1.0 | this commit |
-| N2 | Submodule | `board/docs/groups.md` | |
-| N3 | Submodule | `board/scripts/Doxyfile` 1.6 | |
-| N4 | Submodule | `board/scripts/doxygen/DoxygenLayout.xml` | |
-| N5 | Submodule | `\ingroup` in 19 files, one branch each | |
-| N6 | Submodule | `board/docs/mainpage.md`; merged into its `main` and pushed | |
-| N7 | Main | Submodule pointer | |
-| N8 | Main | `dev/apps/*/main.c`, 11 sub-branches | |
-| N9 | Main | This document 1.1 with the proofs | |
+| N1 | Main | Issue #164; this document 1.0 | `c00a013` |
+| N2 | Submodule | `board/docs/groups.md` | `5275c9b` |
+| N3 | Submodule | `board/scripts/Doxyfile` 1.6 | `a65e49b` |
+| N4 | Submodule | `board/scripts/doxygen/DoxygenLayout.xml` | `8394906` |
+| N5 | Submodule | `\ingroup` in 19 files, one branch each | 19 commits, `bfc5916` … `08c5ff9` |
+| N6 | Submodule | `board/docs/mainpage.md`; merged into its `main` and pushed | `eafa944`; submodule pushed `1ea4b41` → `90efd8c` |
+| N7 | Main | Submodule pointer | `baf2d73` |
+| N8 | Main | `dev/apps/*/main.c`, 11 sub-branches | 11 commits, `995adfd` … `c226c59` |
+| N9 | Main | This document 1.1 with the proofs | this commit |
 | N10 | Main | `phaseM_cmake.md` 1.2; one pull request into `develop` | |
 
 ## 8. Proofs
 
-Filled in at N9.
+Measured on `phaseN-doxygen/app-11` (`c226c59`), submodule `90efd8c`,
+Doxygen 1.9.1.
+
+| # | Result | Evidence |
+|:--|:--|:--|
+| C1 | Met | Scratch Doxyfile on the main repository and on the submodule alone (`INPUT = stm32f7508-dk`): both warning logs are empty |
+| C2 | Met | `navtreedata.js`: main page, Contents, Host tools, Data Structures, Files. Groups: Applications 11 sections (01-blink … 11-text-console), Board 4 files, Drivers 12, Text 3. No "README" nor `_Static_assert` in the tree. "Namespaces" is left only as the label of a filter of the search box, outside the tree |
+| C3 | Met | `sha256sum -c work/phaseM_ref.sha256`: 18 OK after N5, N7 and N8 |
+| C4 | Met | `format_cxx.sh --check`: 46 files checked, no change |
+| C5 | Met | The developer checked the HTML after N4, N6 and N8 |
+
+### Changes to the plan
+
+- N6: `mainpage.md` also links the `dev/apps/` bullet of "Shared code" to
+  the Applications group, at the developer's request.
+- N6: the Board sentence names `mcu.h`, `board.h`, `board.c` and
+  `startup.c`; `linker/` is not in the group.
+- N8: the `\page` block is one paragraph (section 4).
+- N8: 07-lcd-logo-xip has no page of its own: it builds the same `main.c`
+  as 07-lcd-logo, whose page mentions it.
+
+### Known leftovers
+
+- `mainpage.md` and `groups.md` appear in the file list.
+- The Applications group page shows its brief twice: Doxygen repeats the
+  brief of a group that has no detailed text.
