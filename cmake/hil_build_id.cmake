@@ -5,8 +5,8 @@
 # \brief      Write hil_build.h, the build ID of the hil-bench readiness banner.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       02/12/2026
+# \version    1.1
+# \date       03/12/2026
 #
 # \details
 #   Script run at every build of hil-bench:
@@ -21,6 +21,7 @@
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 02/12/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 03/12/2026 | Z. BEN-AKKA | Comment without the Makefile. |
 # ****************************
 # */
 
@@ -39,7 +40,7 @@ if(GIT)
     ERROR_QUIET)
   if(NOT failed AND rev)
     set(id ${rev})
-    # Untracked files do not count, as with the Makefile
+    # Tracked files only: an untracked file does not make the build dirty
     execute_process(COMMAND ${GIT} diff --quiet HEAD --
       WORKING_DIRECTORY ${REPO}
       RESULT_VARIABLE dirty
