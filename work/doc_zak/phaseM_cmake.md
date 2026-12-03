@@ -5,7 +5,7 @@
 \brief      Phase M: CMake replaces the Makefile.
 
 \author     Z. BEN-AKKA
-\version    1.1
+\version    1.2
 \date       03/12/2026
 
 \details
@@ -16,10 +16,11 @@
   in this file.
 
 \section phaseM_cmake_md_version_history Version history
-| Version | Date       | Author      | Description                              |
-|:-------:|:----------:|:------------|:-----------------------------------------|
-| 1.0     | 02/12/2026 | Z. BEN-AKKA | Initial version.                         |
-| 1.1     | 03/12/2026 | Z. BEN-AKKA | Proofs C1–C6 and changes to the plan.    |
+| Version | Date       | Author      | Description                                                  |
+|:-------:|:----------:|:------------|:-------------------------------------------------------------|
+| 1.0     | 02/12/2026 | Z. BEN-AKKA | Initial version.                                             |
+| 1.1     | 03/12/2026 | Z. BEN-AKKA | Proofs C1–C6 and changes to the plan.                        |
+| 1.2     | 03/12/2026 | Z. BEN-AKKA | C6 met: Jenkins check of PR #163, screen of 11-text-console. |
 ****************************
 -->
 
@@ -196,7 +197,7 @@ adapted to CMake when phase F is resumed, not in phase M.
 | C3 | Met: 46 of 46 targets | At M9, the commands of the flash, dfu, reset, reset-sw and tamper targets (CMake dry run) compared with `make -n` by a script; only the paths become absolute |
 | C4 | Met | `Makefile` (M13) and `board.mk` (M14) removed; `git grep` on `make`, `Makefile` and `board.mk` only finds the mentions listed below |
 | C5 | Met: unit 92 passed, collection 384, TUI **519** passed (27 deselected) | pytest at M16; 519 and not 518: M11 added `test_rx_steps` |
-| C6 | Partly met; see below | Board runs of the developer, Jenkins |
+| C6 | Met; see below | Board runs of the developer, Jenkins check of PR #163 |
 
 Mentions of `make` kept on purpose (C4): the "Unix Makefiles" generator
 name; the `timeouts.make` key of `bench.yaml` and the code that reads it
@@ -212,9 +213,9 @@ C6, board runs of the developer:
 | `pytest -m smoke` (hil-bench flashed through CMake), at M10 | 4 passed; `RUN cmake hil-bench-flash` and `RUN cmake reset` in the log |
 | TUI, run T1, at M11 | Passed |
 | `ci/scripts/rx_check.sh` T1–T8, at M12 | Passed |
-| Full HIL suite through pytest | NOT VERIFIED (to be pasted before the pull request) |
-| `11-text-console-flash`, checked on the screen | NOT VERIFIED (to be pasted before the pull request) |
-| Jenkins check of the pull request | NOT VERIFIED (pending); it also gives the CMake version of the agent |
+| Full HIL suite through pytest | Passed: run by the `pr-merge` Jenkins check of PR #163 (Build, UART T1–T8, HIL) |
+| `11-text-console-flash`, checked on the screen | Passed: checked by the developer on 03/12/2026, after the merge |
+| Jenkins check of the pull request | `continuous-integration/jenkins/pr-merge` and `continuous-integration/jenkins/branch`: pass. CMake version of the agent: NOT VERIFIED (the Jenkins console needs a login) |
 
 Other checks at M16: `format_cxx.sh --check` on 46 files; Doxygen run
 through a scratch Doxyfile (`@INCLUDE`, never the `documentation` target)
@@ -240,5 +241,6 @@ phases G and I in the READMEs of 10 and 11).
   build after the M16 commits; the cause is NOT VERIFIED and its sha256 is
   unchanged.
 - Left for later: the structure of the Doxygen pages (two "README" entries,
-  the Python namespaces, a `_Static_assert` page) for the next phase;
-  `cd/release.mk` with phase F (section 8).
+  the Python namespaces, a `_Static_assert` page), done in phase N
+  (`work/doc_zak/phaseN_doxygen.md`); `cd/release.mk` with phase F
+  (section 8).
