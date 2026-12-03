@@ -5,8 +5,8 @@
 # \brief      Images and groups of images for CMake: sources, modules, memory, targets.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       02/12/2026
+# \version    1.1
+# \date       03/12/2026
 #
 # \details
 #   Included by the root CMakeLists.txt after the board's board.cmake. Gives
@@ -24,6 +24,7 @@
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 02/12/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 03/12/2026 | Z. BEN-AKKA | Comment without the Makefile. |
 # ****************************
 # */
 
@@ -66,7 +67,7 @@ function(add_image image)
     SUFFIX .elf
     RUNTIME_OUTPUT_DIRECTORY ${out})
 
-  # -I order of the Makefile: the board, the drivers, then the image's own
+  # -I order: the board, the drivers, then the image's own folders
   board_compile(${elf})
   target_compile_options(${elf} PRIVATE ${PROJECT_COMPILE_OPTIONS})
   target_include_directories(${elf} PRIVATE ${PROJECT_COMMON} ${ARG_INCLUDES})
