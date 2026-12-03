@@ -20,11 +20,12 @@ States and rules follow README.md section 4.1 and tests/protocol.md:
 The TX and RX lines are not events: the hil.serial logger already traces
 them for the monitor. No Textual import.
 
-Version: 1.0
-Date: 09/11/2026
+Version: 1.1
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
+  1.1  03/12/2026  Docstring: the targets of bench.yaml are CMake targets.
 """
 
 import enum
@@ -86,7 +87,7 @@ def load_bench(path: Path | None = None) -> dict:
 
 
 def bench_programmer(bench: dict) -> Programmer:
-    """The make targets of bench.yaml, as the board fixture builds them."""
+    """The CMake targets of bench.yaml, as the board fixture builds them."""
     hardware = bench["hardware"]
     return Programmer(REPO_ROOT, hardware["board"], hardware["firmware_target"], hardware["reset_target"],
                       bench["timeouts"]["make"], hardware["reset_sw_target"])
