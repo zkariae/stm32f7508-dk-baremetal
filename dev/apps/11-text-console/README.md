@@ -5,8 +5,8 @@
 \brief      11-text-console: the text received on the UART, shown on the LCD.
 
 \author     Z. BEN-AKKA
-\version    1.1
-\date       02/12/2026
+\version    1.2
+\date       03/12/2026
 
 \details
   How to build, flash and use the application. Acceptance criteria, design
@@ -17,6 +17,7 @@
 |:-------:|:----------:|:------------|:-----------------|
 | 1.0     | 25/11/2026 | Z. BEN-AKKA | Initial version. |
 | 1.1     | 02/12/2026 | Z. BEN-AKKA | Driver, font and tool paths in the board submodule. |
+| 1.2     | 03/12/2026 | Z. BEN-AKKA | Build and flash through the CMake preset. |
 ****************************
 -->
 
@@ -34,8 +35,9 @@ place from the QSPI flash, behind the 08 bootloader. It uses the `font`
 ## Build and flash
 
 ```sh
-make 11-text-console          # builds 11-text-console-app and 11-text-console-boot
-make 11-text-console-flash    # app to the QSPI flash (0x90000000), then the 08 bootloader
+cmake --preset stm32f7508-dk                                          # once: configure
+cmake --build --preset stm32f7508-dk --target 11-text-console         # builds 11-text-console-app and 11-text-console-boot
+cmake --build --preset stm32f7508-dk --target 11-text-console-flash   # app to the QSPI flash (0x90000000), then the 08 bootloader
 ```
 
 Console (one program on the port at a time):
