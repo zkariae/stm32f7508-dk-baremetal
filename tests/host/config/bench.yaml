@@ -4,8 +4,8 @@
 # \brief      HIL bench configuration: serial port, baud rate, delays and hardware options.
 #
 # \author     Z. BEN-AKKA
-# \version    1.6
-# \date       26/10/2026
+# \version    1.7
+# \date       03/12/2026
 #
 # \details
 #   Bench-specific settings shared by the host-side tools: rx_check/ (UART
@@ -24,6 +24,7 @@
 # | 1.4     | 23/10/2026 | Z. BEN-AKKA | Move to tests/host/config/, shared by rx_check and hil. |
 # | 1.5     | 26/10/2026 | Z. BEN-AKKA | Add reset target, expected build, results dir and make timeout. |
 # | 1.6     | 26/10/2026 | Z. BEN-AKKA | Add the software reset target; hil uses the RX check delays. |
+# | 1.7     | 03/12/2026 | Z. BEN-AKKA | Comments: the targets are CMake targets; keys unchanged. |
 # ****************************
 
 schema_version: 1
@@ -40,7 +41,7 @@ timeouts:                     # seconds
   startup: 5.0                # protocol.md section 8.1
   response: 2.0               # HELLO/CAPS, protocol.md section 6
   read: 2.0                   # uart_rx_check.py --timeout default
-  make: 120.0                 # hil programmer.py: build and flash, or reset
+  make: 120.0                 # hil programmer.py: one cmake call, build and flash, or reset
 
 delays:                       # seconds
   port_open_settle: 0.1       # after opening the port; hil: also before each reset
@@ -50,11 +51,11 @@ delays:                       # seconds
 
 hardware:
   board: stm32f7508-dk
-  programmer: stlink          # stlink | dfu (Makefile -flash / -dfu targets)
-  firmware_target: hil-bench  # make hil-bench-flash
-  diag_firmware_target: uart-diag  # make uart-diag-flash, uart_rx_check.py T1-T8
-  reset_target: reset         # make reset: OpenOCD drives NRST, banner reset=PIN
-  reset_sw_target: reset-sw   # make reset-sw: SYSRESETREQ, banner reset=SW
+  programmer: stlink          # stlink | dfu (CMake -flash / -dfu targets)
+  firmware_target: hil-bench  # CMake target hil-bench-flash
+  diag_firmware_target: uart-diag  # CMake target uart-diag-flash, uart_rx_check.py T1-T8
+  reset_target: reset         # CMake target: OpenOCD drives NRST, banner reset=PIN
+  reset_sw_target: reset-sw   # CMake target: SYSRESETREQ, banner reset=SW
   instruments:
     enabled: false            # optional, plan_test_hil.md section 1
 
