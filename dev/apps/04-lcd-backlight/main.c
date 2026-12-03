@@ -5,8 +5,8 @@
 \brief      Power up the LCD panel and cycle its backlight.
 
 \author     Z. BEN-AKKA
-\version    1.5
-\date       11/10/2026
+\version    1.6
+\date       03/12/2026
 
 \details
   Checks the panel power path before any LTDC configuration:
@@ -24,7 +24,16 @@
 | 1.3     | 10/10/2026 | Z. BEN-AKKA | Generic drivers, board specifics from common/board. |
 | 1.4     | 11/10/2026 | Z. BEN-AKKA | Board wiring defined in the application.            |
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
+| 1.6     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_04_lcd_backlight 04-lcd-backlight
+\ingroup applications
+
+Power up the LCD panel and cycle its backlight.
+Source: 04-lcd-backlight/main.c.
 */
 
 #include <stdint.h>

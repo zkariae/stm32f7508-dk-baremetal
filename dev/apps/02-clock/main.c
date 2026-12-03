@@ -5,8 +5,8 @@
 \brief      Run the core at 216 MHz and blink BOARD_LED_LD1 at 1 Hz from SysTick.
 
 \author     Z. BEN-AKKA
-\version    1.5
-\date       11/10/2026
+\version    1.6
+\date       03/12/2026
 
 \details
   1) Starts the 216 MHz clock plan (common/rcc).
@@ -22,7 +22,16 @@
 | 1.3     | 10/10/2026 | Z. BEN-AKKA | Generic drivers, board specifics from common/board. |
 | 1.4     | 11/10/2026 | Z. BEN-AKKA | Board wiring defined in the application.            |
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
+| 1.6     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_02_clock 02-clock
+\ingroup applications
+
+Run the core at 216 MHz and blink BOARD_LED_LD1 at 1 Hz from SysTick.
+Source: 02-clock/main.c.
 */
 
 #include <stdint.h>

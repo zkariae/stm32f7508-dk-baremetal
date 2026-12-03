@@ -5,8 +5,8 @@
 \brief      Display an RGB565 framebuffer through LTDC layer 1.
 
 \author     Z. BEN-AKKA
-\version    1.7
-\date       29/10/2026
+\version    1.8
+\date       03/12/2026
 
 \details
   1) Brings up the LTDC as in 05-lcd-init, with a black background.
@@ -27,7 +27,16 @@
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
 | 1.6     | 29/10/2026 | Z. BEN-AKKA | Framebuffer placed by the linker in .framebuffer.   |
 | 1.7     | 29/10/2026 | Z. BEN-AKKA | Panel lit once the frame is drawn: no white flash.  |
+| 1.8     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_06_lcd_layer 06-lcd-layer
+\ingroup applications
+
+Display an RGB565 framebuffer through LTDC layer 1.
+Source: 06-lcd-layer/main.c.
 */
 
 #include <stdint.h>

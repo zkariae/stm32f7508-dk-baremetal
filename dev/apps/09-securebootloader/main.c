@@ -5,8 +5,8 @@
 \brief      Bootloader that only starts the application it was built for.
 
 \author     Z. BEN-AKKA
-\version    1.6
-\date       29/10/2026
+\version    1.7
+\date       03/12/2026
 
 \details
   Same flow as 08-custombootloader, plus a SHA-256 check (sha256.c):
@@ -36,7 +36,16 @@
 | 1.4     | 11/10/2026 | Z. BEN-AKKA | Board wiring defined in the application.            |
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
 | 1.6     | 29/10/2026 | Z. BEN-AKKA | QUADSPI at HCLK / 2: app may run at 216 MHz.        |
+| 1.7     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_09_securebootloader 09-securebootloader
+\ingroup applications
+
+Bootloader that only starts the application it was built for.
+Source: 09-securebootloader/main.c.
 */
 
 #include <stdint.h>

@@ -5,8 +5,8 @@
 \brief      Paint with a finger on the touch screen.
 
 \author     Z. BEN-AKKA
-\version    1.0
-\date       19/11/2026
+\version    1.1
+\date       03/12/2026
 
 \details
   1) Brings up the LTDC and draws the whole screen before showing it: a bar
@@ -21,10 +21,20 @@
   Built as 10-touch-paint-app, run in place from QSPI behind the 08 bootloader.
 
 \section touch_paint_main_c_version_history Version history
-| Version | Date       | Author      | Description      |
-|:-------:|:----------:|:------------|:-----------------|
-| 1.0     | 19/11/2026 | Z. BEN-AKKA | Initial version. |
+| Version | Date       | Author      | Description                             |
+|:-------:|:----------:|:------------|:----------------------------------------|
+| 1.0     | 19/11/2026 | Z. BEN-AKKA | Initial version.                        |
+| 1.1     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group. |
 ****************************
+*/
+
+/*!
+\page app_10_touch_paint 10-touch-paint
+\ingroup applications
+
+Paint with a finger on the touch screen.
+Source: 10-touch-paint/main.c.
+Build, flash and checks: dev/apps/10-touch-paint/README.md.
 */
 
 #include <stdint.h>

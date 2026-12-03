@@ -5,8 +5,8 @@
 \brief      Print the clock configuration over USART1 (ST-LINK virtual COM port).
 
 \author     Z. BEN-AKKA
-\version    1.5
-\date       11/10/2026
+\version    1.6
+\date       03/12/2026
 
 \details
   1) Runs the core at 216 MHz with a 1 ms SysTick.
@@ -23,7 +23,16 @@
 | 1.3     | 10/10/2026 | Z. BEN-AKKA | Generic drivers, board specifics from common/board. |
 | 1.4     | 11/10/2026 | Z. BEN-AKKA | Board wiring defined in the application.            |
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
+| 1.6     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_03_uart 03-uart
+\ingroup applications
+
+Print the clock configuration over USART1 (ST-LINK virtual COM port).
+Source: 03-uart/main.c.
 */
 
 #include <stdint.h>
