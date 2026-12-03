@@ -5,8 +5,8 @@
 \brief      Bootloader: map the QSPI flash and start the application in place.
 
 \author     Z. BEN-AKKA
-\version    1.7
-\date       29/10/2026
+\version    1.8
+\date       03/12/2026
 
 \details
   Runs from the internal flash and:
@@ -31,7 +31,16 @@
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
 | 1.6     | 28/10/2026 | Z. BEN-AKKA | QUADSPI at HCLK / 2: app may run at 216 MHz.        |
 | 1.7     | 29/10/2026 | Z. BEN-AKKA | QspiInit comment shortened for clang-format.        |
+| 1.8     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_08_custombootloader 08-custombootloader
+\ingroup applications
+
+Bootloader: map the QSPI flash and start the application in place.
+Source: 08-custombootloader/main.c.
 */
 
 #include <stdint.h>
