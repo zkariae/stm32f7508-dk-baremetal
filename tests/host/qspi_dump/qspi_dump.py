@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Read the QSPI flash of the board with QSPI_DUMP, into a file or as a hexdump.
 
-The board must run hil-bench at protocol 2.x (make hil-bench-flash): the tool
-resets it without flashing (make reset), waits for the readiness banner,
+The board must run hil-bench at protocol 2.x (CMake target hil-bench-flash): the tool
+resets it without flashing (CMake target reset), waits for the readiness banner,
 checks HELLO and requires QSPI_DUMP in CAPS. It then reads addr to addr + len
 in requests of at most 4096 bytes and checks each answer as protocol.md
 section 6.27 asks of the host: one DATA record per 32 bytes, consecutive
@@ -15,16 +15,17 @@ plus --base (0x90000000 gives the memory-mapped addresses of the STM32F7).
 Without --out, at most 4096 bytes are shown as a hexdump. The build is not
 checked: the tool reads whatever hil-bench build is on the board.
 At 115200 baud, 4096 bytes take about 1.2 s: 16 MB take about 80 minutes.
-Serial settings, timeouts and make targets come from tests/host/config/bench.yaml.
+Serial settings, timeouts and CMake targets come from tests/host/config/bench.yaml.
 Exit status: 0 dump complete, 1 wrong or refused dump, 2 usage or configuration
 error, 3 bench error (port, reset, banner, protocol, command not supported).
 Requires pyserial and PyYAML: python -m pip install pyserial pyyaml
 
-Version: 1.0
-Date: 01/12/2026
+Version: 1.1
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  01/12/2026  Initial version: dump the QSPI flash with QSPI_DUMP to a binary or Intel HEX file.
+  1.1  03/12/2026  Docstring: the flash and reset targets are CMake targets.
 """
 
 import argparse

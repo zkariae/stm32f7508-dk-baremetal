@@ -17,7 +17,7 @@
 #   failing check with a non-zero exit code.
 #
 #     ci/scripts/build.sh           keep work/build/ from previous builds
-#     ci/scripts/build.sh --clean   run make clean first (Jenkins)
+#     ci/scripts/build.sh --clean   remove work/build/<board> first (Jenkins)
 #
 #   Can be run from any folder: it moves to the repository root.
 #
@@ -27,20 +27,27 @@
 # | 1.0     | 03/11/2026 | Z. BEN-AKKA | Initial version. |
 # | 1.1     | 09/11/2026 | Z. BEN-AKKA | Run the TUI tests (catalogue against hil_protocol.h). |
 # | 1.2     | 02/12/2026 | Z. BEN-AKKA | Format check with the script of the board submodule. |
+# | 1.3     | 02/12/2026 | Z. BEN-AKKA | Build every image with the CMake preset. |
 # ****************************
 # */
 
 set -euo pipefail
 
+# CMake preset of the board (CMakePresets.json); its build folder is work/build/<preset>
+PRESET=stm32f7508-dk
+
 cd "$(git rev-parse --show-toplevel)"
 
 if [[ "${1:-}" == "--clean" ]]; then
-  echo "build.sh: make clean"
-  make clean
+  echo "build.sh: remove work/build/$PRESET"
+  rm -rf "work/build/$PRESET"
 fi
 
-echo "build.sh: make all"
-make all
+echo "build.sh: cmake --preset $PRESET"
+cmake --preset "$PRESET"
+
+echo "build.sh: cmake --build --preset $PRESET"
+cmake --build --preset "$PRESET"
 
 echo "build.sh: format check"
 stm32f7508-dk/board/scripts/format_cxx.sh --check

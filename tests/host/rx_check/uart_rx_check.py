@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Send raw test bytes to the HIL UART and verify the firmware echo.
 
-The board must run the uart-diag image (make uart-diag-flash), the raw-echo
+The board must run the uart-diag image (CMake target uart-diag-flash), the raw-echo
 UART driver diagnostic. It is separate from the hil-bench protocol firmware.
 Serial settings, timeouts and delays come from tests/host/config/bench.yaml;
 command-line options override them. Test parameters and expected results come
@@ -11,8 +11,8 @@ the TUI, miniterm) is refused and the holder is named. --trace also prints
 every chunk of bytes sent (TX) and received (RX) and each baud rate change.
 Requires pyserial and PyYAML: python -m pip install pyserial pyyaml
 
-Version: 1.20
-Date: 09/11/2026
+Version: 1.21
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  16/10/2026  Initial host-side UART echo check.
@@ -36,6 +36,7 @@ History:
   1.18 22/10/2026  Require the uart-diag image instead of a raw-echo build mode.
   1.19 23/10/2026  Move to rx_check/; read the shared tests/host/config/bench.yaml.
   1.20 09/11/2026  Lock the port exclusively; add --trace to print the bytes sent and received.
+  1.21 03/12/2026  Docstring: uart-diag is flashed through a CMake target.
 """
 
 import argparse

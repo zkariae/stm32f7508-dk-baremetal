@@ -5,8 +5,8 @@
 \brief      Commands to run the UART RX HIL tests.
 
 \author     Z. BEN-AKKA
-\version    1.8
-\date       23/10/2026
+\version    1.9
+\date       03/12/2026
 
 \details
   Lists the commands to run the UART RX tests T1 to T8, all together or one
@@ -26,6 +26,7 @@
 | 1.6     | 22/10/2026 | Z. BEN-AKKA | Run-all command alone; bench delays; 6 s runs. |
 | 1.7     | 22/10/2026 | Z. BEN-AKKA | Flash the uart-diag image before T1 to T8.     |
 | 1.8     | 23/10/2026 | Z. BEN-AKKA | Move to rx_check/; shared bench config path.   |
+| 1.9     | 03/12/2026 | Z. BEN-AKKA | Flash the uart-diag image through the CMake preset. |
 ****************************
 -->
 
@@ -37,7 +38,8 @@ All commands run from the repository root.
 
 ```bash
 python3 -m pip install pyserial pyyaml   # host dependencies
-make uart-diag-flash                     # flash the raw-echo UART diagnostic image
+cmake --preset stm32f7508-dk                                     # once: configure the build
+cmake --build --preset stm32f7508-dk --target uart-diag-flash   # flash the raw-echo UART diagnostic image
 ```
 
 ## Run all tests

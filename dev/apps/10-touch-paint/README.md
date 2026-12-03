@@ -5,8 +5,8 @@
 \brief      10-touch-paint: finger painting with the FT5336 touch panel.
 
 \author     Z. BEN-AKKA
-\version    1.1
-\date       02/12/2026
+\version    1.2
+\date       03/12/2026
 
 \details
   How to build, flash and check the application. Acceptance criteria, design
@@ -17,6 +17,7 @@
 |:-------:|:----------:|:------------|:-----------------|
 | 1.0     | 19/11/2026 | Z. BEN-AKKA | Initial version. |
 | 1.1     | 02/12/2026 | Z. BEN-AKKA | Driver paths in the board submodule. |
+| 1.2     | 03/12/2026 | Z. BEN-AKKA | Build and flash through the CMake preset. |
 ****************************
 -->
 
@@ -33,8 +34,9 @@ runs in place from the QSPI flash, behind the 08 bootloader. Criteria C2, C5 and
 ## Build and flash
 
 ```sh
-make 10-touch-paint          # builds 10-touch-paint-app and 10-touch-paint-boot
-make 10-touch-paint-flash    # app to the QSPI flash (0x90000000), then the 08 bootloader
+cmake --preset stm32f7508-dk                                         # once: configure
+cmake --build --preset stm32f7508-dk --target 10-touch-paint         # builds 10-touch-paint-app and 10-touch-paint-boot
+cmake --build --preset stm32f7508-dk --target 10-touch-paint-flash   # app to the QSPI flash (0x90000000), then the 08 bootloader
 ```
 
 Console (one program on the port at a time):

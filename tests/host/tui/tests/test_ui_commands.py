@@ -22,11 +22,11 @@ session and Recover brings it back, a busy port names its holder, the keys
 work from a field, Quit frees the port, and hil_tui.py stops on a bad bench
 or catalogue.
 
-Not tested here: the real port and board (E16), the make targets, and the
+Not tested here: the real port and board (E16), the CMake targets, and the
 rendering in a real terminal (the VS Code key capture was checked by hand).
 
-Version: 1.5
-Date: 01/12/2026
+Version: 1.6
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -35,6 +35,7 @@ History:
   1.3  25/11/2026  Add the text field tests.
   1.4  26/11/2026  Add the colour list tests.
   1.5  01/12/2026  Fake firmware at protocol 2.0.
+  1.6  03/12/2026  Docstring: the targets are CMake targets.
 """
 
 import asyncio

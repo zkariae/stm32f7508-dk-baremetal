@@ -19,7 +19,7 @@ Each line has t (epoch seconds) and event:
     test_end       nodeid
     session_end    exitstatus
 
-log carries every record of the hil loggers (TX, RX, RUN make, banner) at
+log carries every record of the hil loggers (TX, RX, RUN cmake, banner) at
 DEBUG, the level of pytest.log, so both show the same lines; no logger level
 is changed. report is sent for each phase (setup, call, teardown); the
 plugin does not count, the reader counts as JUnit does (a failed call is a
@@ -32,11 +32,12 @@ exception class is recognised by name, so the plugin needs no import of
 the HIL adapters. A write error never fails the tests: the plugin prints one
 line on stderr and stops writing.
 
-Version: 1.0
-Date: 09/11/2026
+Version: 1.1
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
+  1.1  03/12/2026  Docstring: RUN cmake records.
 """
 
 import json

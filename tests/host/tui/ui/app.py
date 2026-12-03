@@ -84,8 +84,8 @@ has no frame, the screen behind it turns dark blue and No keeps the focus.
 The command palette (ctrl+p) still offers the Textual themes; a dark one
 brings back the Textual palette, since ANSI replaces only the light one.
 
-Version: 1.9
-Date: 01/12/2026
+Version: 1.10
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -98,6 +98,7 @@ History:
   1.7  16/11/2026  The run refresh timer does nothing once the screens are gone, at exit.
   1.8  23/11/2026  Run options of the pytest runs: Options window, kept from one run to the next.
   1.9  01/12/2026  Purpose window of the UART RX tests; TX/RX only monitor view during T1-T8, F8 toggles it.
+  1.10 03/12/2026  The flash advice names the CMake target hil-bench-flash.
 """
 
 import collections
@@ -443,7 +444,7 @@ class HilApp(App):
             return text, "yellow"
         if event.kind == "state":
             if event.state is State.UNKNOWN_IMAGE:
-                return f"{text}. Flash hil-bench (make hil-bench-flash), then Recover.", "bold yellow"
+                return f"{text}. Flash hil-bench (CMake target hil-bench-flash), then Recover.", "bold yellow"
             if event.state is State.SESSION_LOST:
                 return f"{text}. Press Recover.", "bold yellow"
             if event.state is State.CONNECTING:
@@ -724,7 +725,7 @@ class HilApp(App):
 
     def _flash_answer(self, yes: bool) -> None:
         if not yes:
-            self._say(f"{self.image_unknown}: flash hil-bench (make hil-bench-flash), then Connect", "bold yellow")
+            self._say(f"{self.image_unknown}: flash hil-bench (CMake target hil-bench-flash), then Connect", "bold yellow")
             return
         self.flashing = True
         self._say("Flashing hil-bench...")
@@ -734,7 +735,7 @@ class HilApp(App):
         try:
             self.session.programmer.flash()
             error = None
-        except Exception as failure:  # ProgrammingFailure, make missing
+        except Exception as failure:  # ProgrammingFailure, cmake missing
             error = str(failure)
         self.call_from_thread(self._flashed, error)
 

@@ -5,8 +5,8 @@
 \brief      HIL bench TUI: frozen criteria, architecture and phase E plan.
 
 \author     Z. BEN-AKKA
-\version    1.6
-\date       02/12/2026
+\version    1.7
+\date       03/12/2026
 
 \details
   Reference document of the terminal interface that drives the HIL bench
@@ -25,6 +25,7 @@
 | 1.4     | 27/11/2026 | Z. BEN-AKKA | Add the colour names of the color argument type. |
 | 1.5     | 01/12/2026 | Z. BEN-AKKA | Protocol 2.0: no fixed protocol version; DATA records of a response. |
 | 1.6     | 02/12/2026 | Z. BEN-AKKA | Add the purposes of T1–T8 and the two views of the monitor. |
+| 1.7     | 03/12/2026 | Z. BEN-AKKA | cmake output and RUN cmake events. |
 ****************************
 -->
 
@@ -70,11 +71,11 @@ of the developer.
 | A Jenkins check flashes the shared board | Before a check by hand, read `fw=` and `build=` in the banner: the board may hold another build |
 | `CAPS` gives names, never arguments | The forms come from a catalogue |
 | `SerialAdapter` only listens during a transaction and is not thread-safe | One thread owns the port and also listens while idle |
-| The `hil.serial` logger already traces TX and RX | A `logging.Handler` feeds the monitor. It changes no log level, otherwise the `make` output would leave `pytest.log` |
+| The `hil.serial` logger already traces TX and RX | A `logging.Handler` feeds the monitor. It changes no log level, otherwise the `cmake` output would leave `pytest.log` |
 | `uart_rx_check.py` prints only PASS, FAIL and CHECK lines | It gets a `--trace` option |
 | T1–T8 leaves `uart-diag` on the board | No `READY` arrives after it: the TUI offers to flash `hil-bench` |
 | T7 needs T3 to T6 (`after` in `uart_rx.yaml`) | Selecting T7 also selects them |
-| `Programmer` logs only the start of a flash | The end is taken from the next event: `RUN make reset`, an RX line or an error |
+| `Programmer` logs only the start of a flash | The end is taken from the next event: `RUN cmake reset`, an RX line or an error |
 | Most test failures are plain `assert` statements | The plugin classifies them: `HilOutcome` gives its outcome, `AssertionError` gives `FUNCTIONAL_ERROR`, anything else is a bench error |
 | `pytest --collect-only` overwrites `pytest.log` | Discovery passes its own `--log-file` |
 | `uart_rx_check.py --trace` also prints `BAUD <rate>` | The monitor types it as a BAUD line, not INFO |

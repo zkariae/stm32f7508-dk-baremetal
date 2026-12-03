@@ -5,8 +5,8 @@
 \brief      Commands and keys of the HIL bench TUI, and its pytest event stream.
 
 \author     Z. BEN-AKKA
-\version    1.9
-\date       02/12/2026
+\version    1.10
+\date       03/12/2026
 
 \section tui_hil_tui_md_version_history Version history
 | Version | Date       | Author      | Description      |
@@ -21,6 +21,7 @@
 | 1.7     | 17/11/2026 | Z. BEN-AKKA | Add Disconnect to the keys under the Connection box. |
 | 1.8     | 23/11/2026 | Z. BEN-AKKA | Add the Options window and the operator tests. |
 | 1.9     | 02/12/2026 | Z. BEN-AKKA | Add the Purpose window and the TX/RX only view of the monitor. |
+| 1.10    | 03/12/2026 | Z. BEN-AKKA | RUN cmake records in the event stream. |
 ****************************
 -->
 
@@ -236,7 +237,7 @@ every line written so far. Each line has `t` (epoch seconds) and `event`:
 | `session_start` | `pid`, `args`, `rootdir` |
 | `collected` | `count`, `nodeids` |
 | `test_start` | `nodeid` |
-| `log` | `nodeid` (null outside a test), `logger`, `level`, `text`: every `hil.*` record (TX, RX, `RUN make`, banner), the same lines as `pytest.log` |
+| `log` | `nodeid` (null outside a test), `logger`, `level`, `text`: every `hil.*` record (TX, RX, `RUN cmake`, banner), the same lines as `pytest.log` |
 | `report` | `nodeid`, `when` (setup, call, teardown), `outcome`, `hil_outcome`, `duration`, `message`, `xfail` |
 | `test_end` | `nodeid` |
 | `session_end` | `exitstatus` |

@@ -6,7 +6,7 @@ minicom closed). Runs only on request:
     python3 -m pytest tests/host/tui -m board -v
 
 Each test starts the real HilApp headless with its real Session: real port,
-make reset, banner, HELLO and CAPS. Commands go through the form, Send and the
+the reset target, banner, HELLO and CAPS. Commands go through the form, Send and the
 confirmation, as an operator sends them. Every catalogue command is sent with
 its default arguments and must answer status=OK; a command with a requires is
 preceded by it. A destructive command is kept only when its default addresses
@@ -18,11 +18,12 @@ Not tested here: flashing (an unknown image fails with the command to run),
 the values read against the datasheets (tests/host/hil does it), and the
 rendering in a real terminal.
 
-Version: 1.0
-Date: 09/11/2026
+Version: 1.1
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
+  1.1  03/12/2026  Docstring and comment: reset is a CMake target.
 """
 
 import asyncio
@@ -44,7 +45,7 @@ pytestmark = pytest.mark.board
 CATALOG = load()
 NAMES = CATALOG.names()
 SIZE = (120, 36)
-CONNECT_WAIT = 20.0  # Seconds for make reset, the banner, HELLO and CAPS
+CONNECT_WAIT = 20.0  # Seconds for the reset target, the banner, HELLO and CAPS
 ANSWER_WAIT = 10.0  # Seconds for one answer; the firmware bounds each wait under 2 s
 STEP = 0.05
 

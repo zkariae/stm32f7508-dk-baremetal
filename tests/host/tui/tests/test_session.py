@@ -12,15 +12,16 @@ SerialAdapter.open (E7) and uart_rx_check.py (E8) must refuse it and name
 the holder. port_holder is also checked on fake /proc/locks and /proc trees.
 They read /proc, so they run on Linux only.
 
-Not tested here: the real board, the make targets and a real USB unplug
+Not tested here: the real board, the CMake targets and a real USB unplug
 (checked by hand on the board in E9), and the TUI display.
 
-Version: 1.1
-Date: 01/12/2026
+Version: 1.2
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  01/12/2026  Fake firmware at protocol 2.0; the other major is the 1.6 of v0.7.0.
+  1.2  03/12/2026  The fake reset failure reads as a cmake failure, as Programmer 1.3 gives it.
 """
 
 import copy
@@ -326,10 +327,10 @@ def test_port_lost_while_idle(rig):
 
 
 def test_reset_failure(rig):
-    rig.programmer.failure = ProgrammingFailure("make reset failed (exit 2)")
+    rig.programmer.failure = ProgrammingFailure("cmake reset failed (exit 2)")
     rig.session.connect()
     event = rig.wait(State.DISCONNECTED, "error")
-    assert event.text == "reset failed: PROGRAMMING_FAILURE: make reset failed (exit 2)"
+    assert event.text == "reset failed: PROGRAMMING_FAILURE: cmake reset failed (exit 2)"
     assert rig.port.closed
 
 

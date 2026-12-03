@@ -1,0 +1,47 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "vendor": {
+    "zkariae/header": {
+      "spdx": "MIT",
+      "file": "CMakePresets.json",
+      "brief": "CMake presets: one per board.",
+      "author": "Z. BEN-AKKA",
+      "version": "1.0",
+      "date": "02/12/2026",
+      "details": "JSON has no comments: the file header lives here. cmake --preset <board> configures into work/build/<board>; cmake --build --preset <board> --target <target> builds or flashes.",
+      "history": [
+        {
+          "version": "1.0",
+          "date": "02/12/2026",
+          "author": "Z. BEN-AKKA",
+          "description": "Initial version."
+        }
+      ]
+    }
+  },
+  "configurePresets": [
+    {
+      "name": "stm32f7508-dk",
+      "displayName": "STM32F7508-DK",
+      "description": "STM32F7508-DK board, arm-none-eabi toolchain, Unix Makefiles",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/work/build/stm32f7508-dk",
+      "toolchainFile": "${sourceDir}/stm32f7508-dk/toolchain.cmake",
+      "cacheVariables": {
+        "BOARD": "stm32f7508-dk"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "stm32f7508-dk",
+      "displayName": "STM32F7508-DK",
+      "configurePreset": "stm32f7508-dk"
+    }
+  ]
+}
