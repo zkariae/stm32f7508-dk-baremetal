@@ -5,8 +5,8 @@
 \brief      Show a palette-indexed logo over a gradient splash screen.
 
 \author     Z. BEN-AKKA
-\version    1.7
-\date       29/10/2026
+\version    1.8
+\date       03/12/2026
 
 \details
   1) Brings up the LTDC (common/lcd), with a black background.
@@ -27,7 +27,17 @@
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
 | 1.6     | 28/10/2026 | Z. BEN-AKKA | Logo shown at once: frame drawn before the layer.   |
 | 1.7     | 29/10/2026 | Z. BEN-AKKA | Framebuffer placed by the linker in .framebuffer.   |
+| 1.8     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_07_lcd_logo 07-lcd-logo
+\ingroup applications
+
+Show a palette-indexed logo over a gradient splash screen.
+Source: 07-lcd-logo/main.c.
+07-lcd-logo-xip runs the same code in place from QSPI, behind the 08 bootloader.
 */
 
 #include <stdint.h>
