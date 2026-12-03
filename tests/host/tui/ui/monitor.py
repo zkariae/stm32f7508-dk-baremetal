@@ -2,7 +2,7 @@
 
 The session sends no event for the traffic: SerialAdapter already logs each
 TX and RX line on hil.serial, Board the session start on hil.board and
-Programmer each make target on hil.programmer (README.md section 3). A
+Programmer each CMake target on hil.programmer (README.md section 3). A
 MonitorHandler on the parent logger "hil" turns each record into a
 MonitorLine and hands it to a sink. It runs in the thread that logged, the
 session thread, so the application gives a sink that crosses to the UI
@@ -10,7 +10,7 @@ thread (app.call_from_thread(monitor.add, line)).
 
 Nothing configures logging in the TUI process, so attach() lowers the "hil"
 logger to INFO there and detach() restores it. pytest runs in its own
-process: pytest.log and the make output do not change.
+process: pytest.log and the cmake output do not change.
 
 MonitorLine.created is the time of the log record, kept for the measure of
 the display delay (C3). Text is written as rich Text, never as markup, so
@@ -24,12 +24,13 @@ nothing (rewriting 5000 lines took 1 to 1.6 s). The hidden log has a height
 of 0, not display: none, so it keeps its width and renders as lines come.
 The text of a separator comes from the caller. The title names the view.
 
-Version: 1.1
-Date: 01/12/2026
+Version: 1.2
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  01/12/2026  Full and TX/RX only views, baud rate and test separator lines.
+  1.2  03/12/2026  Docstring: Programmer logs each CMake target.
 """
 
 import logging
