@@ -6,8 +6,8 @@
 # \brief      Run the HIL protocol tests on the board.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       03/11/2026
+# \version    1.1
+# \date       03/12/2026
 #
 # \details
 #   HIL stage of the Jenkins pipeline (ci/README.md section 4), also run by
@@ -24,6 +24,7 @@
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 03/11/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 03/12/2026 | Z. BEN-AKKA | Comment: the flash goes through CMake, in the pytest session. |
 # ****************************
 # */
 
@@ -31,7 +32,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-# No make hil-bench-flash here: the pytest session flashes and resets the board
+# No flash here: the pytest session flashes hil-bench through CMake and resets the board
 echo "hil.sh: HIL tests"
 python3 -m pytest tests/host/hil --junitxml=work/hil-results/junit.xml "$@"
 
