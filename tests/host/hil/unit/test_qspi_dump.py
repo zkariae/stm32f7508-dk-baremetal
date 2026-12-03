@@ -7,14 +7,15 @@ section 6.27 does not allow with the address to resume from, and returns
 the exit status its help gives. The Intel HEX files are read back by a small
 reader written here, not by the tool's code.
 
-Not tested here: the real serial port, make reset and the duration of a dump,
+Not tested here: the real serial port, the CMake reset target and the duration of a dump,
 checked on the board (the duration by test_qspi.py::test_qspi_dump_duration).
 
-Version: 1.0
-Date: 01/12/2026
+Version: 1.1
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  01/12/2026  Initial version.
+  1.1  03/12/2026  Docstrings: reset is a CMake target.
 """
 
 import io
@@ -42,7 +43,7 @@ FLASH_END = 0x01000000
 
 
 class FakeProgrammer:
-    """make reset: the fake firmware sends its banner."""
+    """The reset target: the fake firmware sends its banner."""
 
     def __init__(self, port: FakePort):
         self.port = port
