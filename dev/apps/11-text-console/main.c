@@ -5,8 +5,8 @@
 \brief      Text console: what arrives on the UART is shown on the LCD.
 
 \author     Z. BEN-AKKA
-\version    1.2
-\date       25/11/2026
+\version    1.3
+\date       03/12/2026
 
 \details
   Terminal of 60 columns and 17 lines, 115200 baud, no echo on the UART.
@@ -27,7 +27,17 @@
 | 1.0     | 24/11/2026 | Z. BEN-AKKA | Initial version.                                               |
 | 1.1     | 25/11/2026 | Z. BEN-AKKA | Character sheet in both formats; rendering, terminal measured. |
 | 1.2     | 25/11/2026 | Z. BEN-AKKA | UART to LCD terminal; measuring code removed.                  |
+| 1.3     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.                        |
 ****************************
+*/
+
+/*!
+\page app_11_text_console 11-text-console
+\ingroup applications
+
+Text console: what arrives on the UART is shown on the LCD.
+Source: 11-text-console/main.c.
+Build, flash and checks: dev/apps/11-text-console/README.md.
 */
 
 #include <stdint.h>
