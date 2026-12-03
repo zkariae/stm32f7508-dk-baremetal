@@ -50,14 +50,15 @@ finished is set once run_end has been handed over.
 The runner does not free the serial port (the TUI releases its session
 first), writes no report (report.py) and shows nothing. No Textual import.
 
-Version: 1.3
-Date: 02/12/2026
+Version: 1.4
+Date: 03/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
   1.1  11/11/2026  Fix Totals against the junit.xml of pytest 9.1 and later: the teardown error rule follows the installed pytest.
   1.2  23/11/2026  Run options: environment variables of the run, kept in run.json.
   1.3  02/12/2026  T1-T8 steps through CMake; RUN cmake events.
+  1.4  03/12/2026  Comment: the process group holds cmake.
 """
 
 import json
@@ -475,7 +476,7 @@ class Run:
         if process is None or process.poll() is not None:
             return
         try:
-            os.killpg(process.pid, number)  # The group: make, OpenOCD and pytest with it
+            os.killpg(process.pid, number)  # The group: cmake, make, OpenOCD and pytest with it
         except (ProcessLookupError, PermissionError):
             pass
 
