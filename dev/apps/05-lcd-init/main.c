@@ -5,8 +5,8 @@
 \brief      Drive the LCD panel from the LTDC with a solid background colour.
 
 \author     Z. BEN-AKKA
-\version    1.6
-\date       29/10/2026
+\version    1.7
+\date       03/12/2026
 
 \details
   1) Runs the core at 216 MHz and the PLLSAI at a 9 MHz pixel clock.
@@ -25,7 +25,16 @@
 | 1.4     | 11/10/2026 | Z. BEN-AKKA | Board wiring defined in the application.            |
 | 1.5     | 11/10/2026 | Z. BEN-AKKA | Board wiring from stm32f7508-dk/.                   |
 | 1.6     | 29/10/2026 | Z. BEN-AKKA | PG12 on AF9 in the message and the details.         |
+| 1.7     | 03/12/2026 | Z. BEN-AKKA | Doxygen page in the Applications group.             |
 ****************************
+*/
+
+/*!
+\page app_05_lcd_init 05-lcd-init
+\ingroup applications
+
+Drive the LCD panel from the LTDC with a solid background colour.
+Source: 05-lcd-init/main.c.
 */
 
 #include <stdint.h>
