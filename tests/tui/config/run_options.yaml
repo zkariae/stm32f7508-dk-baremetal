@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
 # ****************************
-# \file       tests/host/config/run_options.yaml
+# \file       tests/tui/config/run_options.yaml
 # \brief      Run options of the TUI: environment variables that the pytest tests read.
 #
 # \author     Z. BEN-AKKA
-# \version    1.1
+# \version    1.2
 # \date       04/12/2026
 #
 # \details
 #   Each entry is one environment variable of a pytest run. The TUI builds the
-#   Options window of its Tests tab from this file (tests/host/tui/README.md
+#   Options window of its Tests tab from this file (tests/tui/README.md
 #   section 4.3) and passes the chosen values to the run; its code names none
 #   of these variables. A new option needs an entry here and a test that
 #   reads the variable, nothing else.
@@ -31,6 +31,7 @@
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 23/11/2026 | Z. BEN-AKKA | Initial version. |
 # | 1.1     | 04/12/2026 | Z. BEN-AKKA | The colours come from tests/host/config/colors.yaml by its path from the root, so this file can move with the TUI. |
+# | 1.2     | 04/12/2026 | Z. BEN-AKKA | Moved to tests/tui/config. |
 # ****************************
 
 schema_version: 1
