@@ -20,12 +20,13 @@ States and rules follow README.md section 4.1 and tests/protocol.md:
 The TX and RX lines are not events: the hil.serial logger already traces
 them for the monitor. No Textual import.
 
-Version: 1.1
-Date: 03/12/2026
+Version: 1.2
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  03/12/2026  Docstring: the targets of bench.yaml are CMake targets.
+  1.2  04/12/2026  HIL folder from core/paths.py.
 """
 
 import enum
@@ -37,9 +38,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-_HIL_DIR = Path(__file__).resolve().parents[2] / "hil"
-if str(_HIL_DIR) not in sys.path:
-    sys.path.insert(0, str(_HIL_DIR))  # adapters/ and fixtures/ of the HIL tests, without pytest
+from core.paths import HIL_DIR
+
+if str(HIL_DIR) not in sys.path:
+    sys.path.insert(0, str(HIL_DIR))  # adapters/ and fixtures/ of the HIL tests, without pytest
 
 import pytest  # noqa: E402  load_bench_config raises pytest.UsageError
 
