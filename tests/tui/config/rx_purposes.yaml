@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # ****************************
-# \file       tests/host/config/rx_purposes.yaml
+# \file       tests/tui/config/rx_purposes.yaml
 # \brief      Purpose, checks and expected result of the UART RX tests T1 to T8, shown by the TUI.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       01/12/2026
+# \version    1.1
+# \date       04/12/2026
 #
 # \details
 #   One entry per id of tests/host/rx_check/plans/uart_rx.yaml: both files
@@ -23,6 +23,7 @@
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 01/12/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 04/12/2026 | Z. BEN-AKKA | Moved to tests/tui/config. |
 # ****************************
 
 schema_version: 1
