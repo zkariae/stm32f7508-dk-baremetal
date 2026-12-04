@@ -1,8 +1,8 @@
 """Run options of the TUI: environment variables chosen for a pytest run.
 
-tests/host/config/run_options.yaml lists the options (its header gives the
-format); this module reads and checks it, checks the values typed in the
-Options window and turns them into the environment of the run. No option
+run_options.yaml (folder TUI_CONFIG of core/paths.py) lists the options (its
+header gives the format); this module reads and checks it, checks the values
+typed in the Options window and turns them into the environment of the run. No option
 name is written here: a new option is a new entry of the file.
 
 Values are kept as a mapping {name: value}: True or False for a bool, a text
@@ -13,16 +13,18 @@ uses what the Tests tab shows and nothing else. initial() takes the values
 already set in the environment of the TUI, so HIL variables given on its
 command line still work; a value that breaks its rules is ignored.
 
-A choice reads its values from a mapping of another YAML file of the same
-folder; an alias is turned into its value, without case.
+A choice reads its values from a mapping of another YAML file: a bare name is
+a file of the same folder, a path with "/" starts at the repository root (no
+"..", no absolute path). An alias is turned into its value, without case.
 
 No Textual import.
 
-Version: 1.0
-Date: 23/11/2026
+Version: 1.1
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  23/11/2026  Initial version.
+  1.1  04/12/2026  Default file from core/paths.py; values_from.file may be a path from the repository root.
 """
 
 import re
@@ -31,8 +33,9 @@ from pathlib import Path
 
 import yaml
 
-_REPO = Path(__file__).resolve().parents[4]
-DEFAULT_FILE = _REPO / "tests" / "host" / "config" / "run_options.yaml"
+from core.paths import REPO, TUI_CONFIG
+
+DEFAULT_FILE = TUI_CONFIG / "run_options.yaml"
 SCHEMA_VERSION = 1
 BOOL_SENT = "1"  # Text of a ticked bool
 
@@ -199,10 +202,9 @@ def _choices(folder: Path, name: str, source) -> tuple:
     if not isinstance(source, dict) or set(source) != {"file", "key"}:
         raise OptionsError(f"{where}: must be {{file, key}}")
     file, key = source["file"], source["key"]
-    if not isinstance(file, str) or Path(file).name != file:
-        raise OptionsError(f"{where}.file: must be a file name of the folder of the options file")
+    path = _values_file(folder, where, file)  # Outside the try: its error names .file
     try:
-        mapping = _read(folder / file).get(key)
+        mapping = _read(path).get(key)
     except OptionsError as error:
         raise OptionsError(f"{where}: {error}") from error
     if not isinstance(mapping, dict) or not mapping:
@@ -219,6 +221,14 @@ def _choices(folder: Path, name: str, source) -> tuple:
             seen.add(text.lower())
         pairs.append((value, tuple(aliases)))
     return tuple(pairs)
+
+
+def _values_file(folder: Path, where: str, file) -> Path:
+    """A bare name is a file of the folder of the options file; a path with "/" starts at the repository root."""
+    if not isinstance(file, str) or not file or Path(file).is_absolute() or ".." in Path(file).parts:
+        raise OptionsError(f"{where}.file: must be a file name of the folder of the options file"
+                           " or a path from the repository root, without ..")
+    return folder / file if Path(file).name == file else REPO / file
 
 
 def _other(name: str, other) -> tuple:
