@@ -1,9 +1,9 @@
 """Purposes of the UART RX tests: what each one proves, checks and expects.
 
-tests/host/config/rx_purposes.yaml holds one entry per id of the UART RX plan
-(its header gives the format); this module reads and checks it for the
-Purpose window of the Tests tab. No test id is written here: a new test is a
-new entry of the file.
+rx_purposes.yaml (folder TUI_CONFIG of core/paths.py) holds one entry per id
+of the UART RX plan (its header gives the format); this module reads and
+checks it for the Purpose window of the Tests tab. No test id is written
+here: a new test is a new entry of the file.
 
 load() is strict and raises PurposesError naming the faulty field; the TUI
 then keeps empty(), so every test shows "no description" and the error is
@@ -14,11 +14,12 @@ caller writes them as Rich Text, never as markup.
 
 No Textual import.
 
-Version: 1.0
-Date: 01/12/2026
+Version: 1.1
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  01/12/2026  Initial version.
+  1.1  04/12/2026  Default file from core/paths.py.
 """
 
 from dataclasses import dataclass
@@ -26,8 +27,9 @@ from pathlib import Path
 
 import yaml
 
-_REPO = Path(__file__).resolve().parents[4]
-DEFAULT_FILE = _REPO / "tests" / "host" / "config" / "rx_purposes.yaml"
+from core.paths import TUI_CONFIG
+
+DEFAULT_FILE = TUI_CONFIG / "rx_purposes.yaml"
 SCHEMA_VERSION = 1
 FIELDS = ("purpose", "checks", "expected")
 
