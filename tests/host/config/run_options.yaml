@@ -4,8 +4,8 @@
 # \brief      Run options of the TUI: environment variables that the pytest tests read.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       23/11/2026
+# \version    1.1
+# \date       04/12/2026
 #
 # \details
 #   Each entry is one environment variable of a pytest run. The TUI builds the
@@ -16,9 +16,11 @@
 #
 #   Fields: type, label (field name in the window), help (one line under it).
 #     bool    sent as 1 when ticked, not sent otherwise
-#     choice  values_from: {file, key} names a mapping of a YAML file of this
-#             folder; its keys are the values, the aliases of an entry are
-#             accepted too. other: {pattern, hint} also accepts a typed text.
+#     choice  values_from: {file, key} names a mapping of a YAML file: a bare
+#             name is a file of this folder, a path with "/" starts at the
+#             repository root (no ".."); its keys are the values, the aliases
+#             of an entry are accepted too. other: {pattern, hint} also
+#             accepts a typed text.
 #             default: one of the values
 #     int     min, max; empty by default
 #   A value equal to its default is not sent: the test then uses its own.
@@ -28,6 +30,7 @@
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 23/11/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 04/12/2026 | Z. BEN-AKKA | The colours come from tests/host/config/colors.yaml by its path from the root, so this file can move with the TUI. |
 # ****************************
 
 schema_version: 1
@@ -42,7 +45,7 @@ options:
     type: choice
     label: Drawing colour
     help: Colour of the drawing test, on a white screen.
-    values_from: {file: colors.yaml, key: colors}
+    values_from: {file: tests/host/config/colors.yaml, key: colors}  # Shared with the pytest suite
     other: {pattern: "0x[0-9A-Fa-f]{1,4}", hint: "0x and 1 to 4 hexadecimal digits"}  # RGB565, protocol.md section 6.12
     default: black
 
