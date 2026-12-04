@@ -15,13 +15,14 @@ They read /proc, so they run on Linux only.
 Not tested here: the real board, the CMake targets and a real USB unplug
 (checked by hand on the board in E9), and the TUI display.
 
-Version: 1.2
-Date: 03/12/2026
+Version: 1.3
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  01/12/2026  Fake firmware at protocol 2.0; the other major is the 1.6 of v0.7.0.
   1.2  03/12/2026  The fake reset failure reads as a cmake failure, as Programmer 1.3 gives it.
+  1.3  04/12/2026  uart_rx_check.py path from core/paths.py.
 """
 
 import copy
@@ -30,12 +31,12 @@ import queue
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import pytest
 
 from adapters.outcomes import ProgrammingFailure
 from adapters.serial_adapter import HOLDER_MAX_LEN, PortBusy, SerialAdapter, port_holder
+from core.paths import RX_CHECK
 from core.session import Session, SessionError, State, load_bench
 from unit.hil_fake import FakePort, firmware
 
@@ -43,7 +44,6 @@ BANNER = b"READY name=hil-bench fw=2.0.0 proto=2.0 build=abc1234 reset=PIN reset
 OTHER_MAJOR = BANNER.replace(b"proto=2.0", b"proto=1.6")  # The hil-bench of v0.7.0
 EVENT_WAIT = 3.0  # Seconds a test waits for one event
 LINUX = sys.platform.startswith("linux")
-RX_CHECK = Path(__file__).resolve().parents[2] / "rx_check" / "uart_rx_check.py"
 
 BENCH = load_bench()
 
