@@ -5,8 +5,8 @@
 \brief      CI/CD of the project: branch protection, Jenkins pipeline and phase D status.
 
 \author     Z. BEN-AKKA
-\version    1.8
-\date       03/12/2026
+\version    1.9
+\date       04/12/2026
 
 \details
   Reference document of the CI/CD set up in phase D. It records the branch
@@ -27,6 +27,7 @@
 | 1.6     | 17/11/2026 | Z. BEN-AKKA | Board stages skipped by file list; shared board and port lock, minicom limit; Jenkins restart after a JDK upgrade. |
 | 1.7     | 02/12/2026 | Z. BEN-AKKA | Format check script in the board submodule. |
 | 1.8     | 03/12/2026 | Z. BEN-AKKA | Build, flash and reset through the CMake preset. |
+| 1.9     | 04/12/2026 | Z. BEN-AKKA | The TUI skip rule names tests/tui. |
 ****************************
 -->
 
@@ -120,7 +121,7 @@ commit or, for a branch made from the tip of its target, the branch itself.
 
 | Files of the pull request | `BOARD_TESTS` | UART T1–T8 and HIL |
 |:--|:--|:--|
-| Only `tests/host/tui/**`, `work/doc_zak/**` or `*.md` | `skip` | skipped, shown as such in the build; the check is green when Build passes |
+| Only `tests/tui/**`, `work/doc_zak/**` or `*.md` | `skip` | skipped, shown as such in the build; the check is green when Build passes |
 | Any other file | `run` | run |
 | Unknown (target not fetched, empty list) | `run` | run: a doubt never skips the board |
 
