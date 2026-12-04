@@ -50,8 +50,8 @@ finished is set once run_end has been handed over.
 The runner does not free the serial port (the TUI releases its session
 first), writes no report (report.py) and shows nothing. No Textual import.
 
-Version: 1.4
-Date: 03/12/2026
+Version: 1.5
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
@@ -59,6 +59,7 @@ History:
   1.2  23/11/2026  Run options: environment variables of the run, kept in run.json.
   1.3  02/12/2026  T1-T8 steps through CMake; RUN cmake events.
   1.4  03/12/2026  Comment: the process group holds cmake.
+  1.5  04/12/2026  Paths from core/paths.py.
 """
 
 import json
@@ -78,14 +79,12 @@ from pathlib import Path
 import yaml
 
 from core import scenario as scenarios
+from core.paths import HIL_DIR, HOST_CONFIG, REPO, RX_CHECK, TUI_DIR
 
-TUI_DIR = Path(__file__).resolve().parents[1]
-REPO = TUI_DIR.parents[2]
-HIL_DIR = REPO / "tests" / "host" / "hil"
 PLUGINS_DIR = TUI_DIR / "plugins"
-RX_SCRIPT = REPO / "tests" / "host" / "rx_check" / "uart_rx_check.py"
+RX_SCRIPT = RX_CHECK
 RX_IMAGE = "uart-diag"  # Image of the T1-T8 checks, flashed as rx_check.sh does
-BENCH = REPO / "tests" / "host" / "config" / "bench.yaml"
+BENCH = HOST_CONFIG / "bench.yaml"
 RESULTS = REPO / "work" / "hil-results"
 POLL = 0.05  # Seconds between two reads of a growing events.jsonl
 STOP_GRACE = 5.0  # Seconds after SIGINT before SIGKILL
