@@ -2,22 +2,23 @@
 
 Runs from any folder:
 
-    python3 tests/host/tui/hil_tui.py
-    python3 tests/host/tui/hil_tui.py --port /dev/ttyACM1
-    python3 tests/host/tui/hil_tui.py --bench my_bench.yaml --catalog my_commands.yaml
+    python3 tests/tui/hil_tui.py
+    python3 tests/tui/hil_tui.py --port /dev/ttyACM1
+    python3 tests/tui/hil_tui.py --bench my_bench.yaml --catalog my_commands.yaml
 
 --port overrides the port of bench.yaml; --bench and --catalog default to
-tests/host/config/bench.yaml and tests/host/config/commands.yaml. A missing
+tests/host/config/bench.yaml and tests/tui/config/commands.yaml. A missing
 Textual, an unusable bench.yaml or an invalid catalogue stops here with one
 line on stderr and exit code 2, before the screen opens. A busy or missing
 port is not an error at this level: the TUI opens DISCONNECTED and says what
 to do.
 
-Version: 1.0
-Date: 09/11/2026
+Version: 1.1
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
+  1.1  04/12/2026  Docstring and --catalog help: the TUI and its catalogue are in tests/tui.
 """
 
 import argparse
@@ -37,7 +38,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--port", help="serial port, instead of the one of bench.yaml")
     parser.add_argument("--bench", type=Path, help="bench configuration (default tests/host/config/bench.yaml)")
     parser.add_argument("--catalog", type=Path,
-                        help="command catalogue (default tests/host/config/commands.yaml)")
+                        help="command catalogue (default tests/tui/config/commands.yaml)")
     return parser.parse_args(argv)
 
 
