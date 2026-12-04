@@ -3,7 +3,7 @@
 Needs the board with hil-bench flashed, and the port free (TUI, miniterm and
 minicom closed). Runs only on request:
 
-    python3 -m pytest tests/host/tui -m board -v
+    python3 -m pytest tests/tui -m board -v
 
 Each test starts the real HilApp headless with its real Session: real port,
 the reset target, banner, HELLO and CAPS. Commands go through the form, Send and the
@@ -18,12 +18,13 @@ Not tested here: flashing (an unknown image fails with the command to run),
 the values read against the datasheets (tests/host/hil does it), and the
 rendering in a real terminal.
 
-Version: 1.1
-Date: 03/12/2026
+Version: 1.2
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  03/12/2026  Docstring and comment: reset is a CMake target.
+  1.2  04/12/2026  Docstring: the TUI is in tests/tui.
 """
 
 import asyncio
