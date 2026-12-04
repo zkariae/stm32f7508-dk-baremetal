@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!--
 ****************************
-\file       tests/host/tui/README.md
+\file       tests/tui/README.md
 \brief      HIL bench TUI: frozen criteria, architecture and phase E plan.
 
 \author     Z. BEN-AKKA
-\version    1.7
-\date       03/12/2026
+\version    1.8
+\date       04/12/2026
 
 \details
   Reference document of the terminal interface that drives the HIL bench
@@ -26,6 +26,7 @@
 | 1.5     | 01/12/2026 | Z. BEN-AKKA | Protocol 2.0: no fixed protocol version; DATA records of a response. |
 | 1.6     | 02/12/2026 | Z. BEN-AKKA | Add the purposes of T1–T8 and the two views of the monitor. |
 | 1.7     | 03/12/2026 | Z. BEN-AKKA | cmake output and RUN cmake events. |
+| 1.8     | 04/12/2026 | Z. BEN-AKKA | The TUI is in tests/tui; its catalogue, run options and purposes in tests/tui/config. |
 ****************************
 -->
 
@@ -58,7 +59,7 @@ of the developer.
 | C2 | Run the scenarios and pytest | All collected tests, T1–T8 and a scenario run from the TUI. Stop frees the port and a new connection works. During a flash, Stop is deferred; a second press forces it and goes to `UNKNOWN_IMAGE` |
 | C3 | Live traffic and a readable result | The counters come from the events received during the run. `junit.xml` is only a reference: same passed, failed, error and skipped counts, same exit code. TX and RX lines match `pytest.log` and appear during the run; the delay between `pytest.log` and the display is measured automatically. T1–T8: same exit code as the script |
 | C4 | Export the report | The button is grey without a report and active at the end of a run. After Stop, the report can be exported, is marked `INTERRUPTED`, never PASS, and counts only the tests that ran. After a brutal kill, the report is rebuilt from `events.jsonl` |
-| C5 | Add without changing the interface | On a throwaway branch, a real test command is added to the firmware, `hil_protocol.h` and the YAML, with a test and a scenario. In `tests/host/tui/`, the diff touches only `scenarios/*.yaml` (existing argument types) |
+| C5 | Add without changing the interface | On a throwaway branch, a real test command is added to the firmware, `hil_protocol.h` and the YAML, with a test and a scenario. In `tests/tui/`, the diff touches only `scenarios/*.yaml` (existing argument types) |
 | C6 | Stay stable through faults | Unplugged cable, busy port or silent board (at connection, in a session or during a run, each with its own message): no crash, and work resumes without restarting the TUI. "Port busy" names the program that holds the port. A Disconnect button is available. Quitting during a run asks for confirmation and stops the whole process group. The board state is checked again at the next launch. The interface timer gap stays at 500 ms at most over a full suite. pytest, `uart_rx_check.py`, `miniterm` and the TUI exclude each other on the port; `minicom` is checked or documented as a limit |
 
 ## 3. Constraints
@@ -86,10 +87,10 @@ of the developer.
 ## 4. Architecture
 
 ```text
-tests/host/config/commands.yaml    Command catalogue (data)
-tests/host/config/run_options.yaml Run options (data)
-tests/host/config/rx_purposes.yaml Purposes of T1–T8 (data)
-tests/host/tui/
+tests/tui/config/commands.yaml     Command catalogue (data)
+tests/tui/config/run_options.yaml  Run options (data)
+tests/tui/config/rx_purposes.yaml  Purposes of T1–T8 (data)
+tests/tui/
 ├── README.md                      This document
 ├── pyproject.toml                 Textual version, pytest settings
 ├── hil_tui.py                     Entry point
@@ -188,7 +189,7 @@ Export adds `report.md` and `report.html`.
 - Stop sends SIGINT to the process group, after the end of a flash.
 
 A pytest run can have options: environment variables that its tests read.
-`tests/host/config/run_options.yaml` lists them, and the Options window is
+`tests/tui/config/run_options.yaml` lists them, and the Options window is
 built from it, so the TUI code names none of them.
 
 - A value equal to its default is not sent. The variable is also removed from
@@ -222,7 +223,7 @@ steps:
 
 ### 4.6 Purposes of T1–T8 and monitor views
 
-`tests/host/config/rx_purposes.yaml` holds one entry per id of `uart_rx.yaml`,
+`tests/tui/config/rx_purposes.yaml` holds one entry per id of `uart_rx.yaml`,
 three single-line texts each:
 
 ```yaml
@@ -300,7 +301,7 @@ The rules of `ci/README.md` section 9 apply, with these additions:
 - Pull requests pass one at a time, since a branch must be up to date with its
   target. Each sub-branch starts from the integration branch just merged.
 - The board stays attached to WSL for every check, and the TUI stays closed.
-- A pull request that only changes `tests/host/tui/`, `work/doc_zak/` or
+- A pull request that only changes `tests/tui/`, `work/doc_zak/` or
   `*.md` files skips the board stages of the check (`ci/README.md`
   section 4.1).
 - The C5 proof uses a throwaway branch that holds several files, as a
@@ -315,7 +316,8 @@ Tag `v0.5.0` closes phase E once C1 to C6 are met:
 ## 9. Sub-steps
 
 One file per sub-step, in this order. The TUI starts at E14; each later
-sub-step adds to it.
+sub-step adds to it. The paths of this table are those of phase E, before
+phase O moved the TUI from `tests/host/tui` to `tests/tui`.
 
 | # | File | Lot | Criteria |
 |:-:|:--|:-:|:--|
@@ -358,7 +360,7 @@ sub-step adds to it.
 ## 10. Proofs
 
 Where each criterion of section 2 is proved. The test files are in
-`tests/host/tui/tests/`; `@board` tests need the board.
+`tests/tui/tests/`; `@board` tests need the board.
 
 | # | Proof |
 |:-:|:--|
@@ -366,7 +368,7 @@ Where each criterion of section 2 is proved. The test files are in
 | C2 | `test_runner.py`: pytest, T1–T8 and scenario runs, Stop, Stop deferred during a flash, second Stop forces it. `scenarios/lcd_colors.yaml` runs on the board |
 | C3 | `test_runner.py`: counters from the events equal to `junit.xml`, same exit code. `test_display_latency.py`: TX and RX lines and their times follow `pytest.log`, delay measured below the limit |
 | C4 | `test_report.py`: totals equal to `junit.xml` and `run.json`, `INTERRUPTED` after Stop, report rebuilt from `events.jsonl` after a kill, Export writes both files |
-| C5 | `test_extensibility.py`: a new command, scenario or pytest file appears without code change, and the TUI code names no command. Throwaway branch with `DELAY_MS` (firmware, `hil_protocol.h`, catalogue, test, scenario): in `tests/host/tui/` the diff is only `scenarios/delay_ms.yaml`; recorded in a comment of issue #13 |
+| C5 | `test_extensibility.py`: a new command, scenario or pytest file appears without code change, and the TUI code names no command. Throwaway branch with `DELAY_MS` (firmware, `hil_protocol.h`, catalogue, test, scenario): in `tests/tui/` the diff is only `scenarios/delay_ms.yaml`; recorded in a comment of issue #13 |
 | C6 | `test_session.py`: busy port with its holder, port lost, timed out request never sent again, Disconnect without reset. `test_faults.py`: each fault with its own message, Disconnect, quit during a run, board checked at the next launch. `test_responsiveness.py`: timer gap at most 500 ms (117 ms over the 216 board tests). `minicom`: limit documented in `ci/README.md` section 4.2 |
 
 Results on 17/11/2026, integration build `fw=1.3.0 proto=1.3`: TUI tests
