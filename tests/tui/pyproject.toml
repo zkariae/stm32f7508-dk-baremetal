@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
 # ****************************
-# \file       tests/host/tui/pyproject.toml
+# \file       tests/tui/pyproject.toml
 # \brief      HIL bench TUI: Python dependencies and pytest settings.
 #
 # \author     Z. BEN-AKKA
-# \version    1.1
+# \version    1.2
 # \date       04/12/2026
 #
 # \details
-#   Run from the repository root with: python3 -m pytest tests/host/tui
-#   This file makes tests/host/tui the pytest root, apart from tests/host/hil,
+#   Run from the repository root with: python3 -m pytest tests/tui
+#   This file makes tests/tui the pytest root, apart from tests/host/hil,
 #   so the HIL total stays unchanged. tests/conftest.py puts the HIL folder
 #   (core/paths.py) on the path, so the tests reuse adapters/ without a copy.
 #   Textual is pinned (README.md section 5).
@@ -21,6 +21,7 @@
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 09/11/2026 | Z. BEN-AKKA | Initial version. |
 # | 1.1     | 04/12/2026 | Z. BEN-AKKA | HIL folder on the path from tests/conftest.py, not ../hil. |
+# | 1.2     | 04/12/2026 | Z. BEN-AKKA | The TUI is in tests/tui. |
 # ****************************
 
 [project]
@@ -43,5 +44,5 @@ markers = [
   "board: needs the board attached to the bench (tests/test_*_board.py and fault tests)",
   "ui: drives the Textual interface headless, needs Textual installed",
 ]
-# The board tests run only on request: python3 -m pytest tests/host/tui -m board
+# The board tests run only on request: python3 -m pytest tests/tui -m board
 addopts = "-m 'not board'"
