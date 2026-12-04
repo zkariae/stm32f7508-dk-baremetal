@@ -6,8 +6,8 @@
 # \brief      Run the CI checks that need no board.
 #
 # \author     Z. BEN-AKKA
-# \version    1.2
-# \date       02/12/2026
+# \version    1.4
+# \date       04/12/2026
 #
 # \details
 #   Build stage of the Jenkins pipeline (ci/README.md section 4), also run by
@@ -28,6 +28,7 @@
 # | 1.1     | 09/11/2026 | Z. BEN-AKKA | Run the TUI tests (catalogue against hil_protocol.h). |
 # | 1.2     | 02/12/2026 | Z. BEN-AKKA | Format check with the script of the board submodule. |
 # | 1.3     | 02/12/2026 | Z. BEN-AKKA | Build every image with the CMake preset. |
+# | 1.4     | 04/12/2026 | Z. BEN-AKKA | The TUI tests are in tests/tui. |
 # ****************************
 # */
 
@@ -56,9 +57,9 @@ stm32f7508-dk/board/scripts/format_cxx.sh --check
 echo "build.sh: unit tests"
 python3 -m pytest tests/host/hil -m unit -q
 
-# TUI catalogue against hil_protocol.h and form checks, no board (tests/host/tui)
+# TUI catalogue against hil_protocol.h and form checks, no board (tests/tui)
 echo "build.sh: TUI tests"
-python3 -m pytest tests/host/tui -q
+python3 -m pytest tests/tui -q
 
 # Imports every test file and expands the parametrize lists, runs nothing
 echo "build.sh: test collection"
