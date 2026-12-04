@@ -1,4 +1,4 @@
-"""Host tests of core/catalog.py against tests/host/config/commands.yaml.
+"""Host tests of core/catalog.py against tests/tui/config/commands.yaml.
 
 No board. The tests check that the catalogue and hil_protocol.h hold the same
 command names, in both directions (C1), that the catalogue merges with the
@@ -14,8 +14,8 @@ Not tested here: the checks between arguments (QSPI_READ addr + len,
 QSPI_WRITE page), which stay with the firmware, and sending the commands to
 the board (tests/test_catalog_board.py).
 
-Version: 1.6
-Date: 26/11/2026
+Version: 1.7
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -25,6 +25,7 @@ History:
   1.4  25/11/2026  LCD_TEXT also requires LCD_INIT (protocol 1.5).
   1.5  26/11/2026  TOUCH_DRAW also requires LCD_INIT (protocol 1.6).
   1.6  26/11/2026  Add the colour name tests.
+  1.7  04/12/2026  Docstring: the catalogue is in tests/tui/config.
 """
 
 import pytest
