@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!--
 ****************************
-\file       tests/host/tui/hil_tui.md
+\file       tests/tui/hil_tui.md
 \brief      Commands and keys of the HIL bench TUI, and its pytest event stream.
 
 \author     Z. BEN-AKKA
-\version    1.10
-\date       03/12/2026
+\version    1.11
+\date       04/12/2026
 
 \section tui_hil_tui_md_version_history Version history
 | Version | Date       | Author      | Description      |
@@ -22,6 +22,7 @@
 | 1.8     | 23/11/2026 | Z. BEN-AKKA | Add the Options window and the operator tests. |
 | 1.9     | 02/12/2026 | Z. BEN-AKKA | Add the Purpose window and the TX/RX only view of the monitor. |
 | 1.10    | 03/12/2026 | Z. BEN-AKKA | RUN cmake records in the event stream. |
+| 1.11    | 04/12/2026 | Z. BEN-AKKA | The TUI is in tests/tui; its catalogue, run options and purposes in tests/tui/config. |
 ****************************
 -->
 
@@ -34,11 +35,11 @@ program may hold it.
 
 | Command | Effect |
 |:--|:--|
-| `python3 tests/host/tui/hil_tui.py` | Opens the TUI on the port of `bench.yaml` and connects |
-| `python3 tests/host/tui/hil_tui.py --port /dev/ttyACM1` | Uses another serial port |
-| `python3 tests/host/tui/hil_tui.py --bench FILE` | Uses another bench configuration (default `tests/host/config/bench.yaml`) |
-| `python3 tests/host/tui/hil_tui.py --catalog FILE` | Uses another command catalogue (default `tests/host/config/commands.yaml`) |
-| `python3 tests/host/tui/hil_tui.py --help` | Shows the options |
+| `python3 tests/tui/hil_tui.py` | Opens the TUI on the port of `bench.yaml` and connects |
+| `python3 tests/tui/hil_tui.py --port /dev/ttyACM1` | Uses another serial port |
+| `python3 tests/tui/hil_tui.py --bench FILE` | Uses another bench configuration (default `tests/host/config/bench.yaml`) |
+| `python3 tests/tui/hil_tui.py --catalog FILE` | Uses another command catalogue (default `tests/tui/config/commands.yaml`) |
+| `python3 tests/tui/hil_tui.py --help` | Shows the options |
 
 `--port` changes the port of the TUI session only: the T1–T8 and pytest runs
 open the port of `bench.yaml`.
@@ -101,7 +102,7 @@ The message line under the box keeps the details.
 ## Tests tab
 
 The tree lists the pytest files and tests of `tests/host/hil`, T1-T8 of
-`uart_rx.yaml` and the scenarios of `tests/host/tui/scenarios/`, read again on
+`uart_rx.yaml` and the scenarios of `tests/tui/scenarios/`, read again on
 Refresh. A run covers one family; "Will run" shows what Run starts.
 At 80×24 with the monitor shown, the monitor covers the row of buttons:
 press F2 to hide it, or p for Purpose.
@@ -129,7 +130,7 @@ Each run has its own folder `work/hil-results/<date-time>-<suite>/` with
 ### Options and operator tests
 
 The Options button opens the options of the pytest runs, listed in
-`tests/host/config/run_options.yaml`. They stay until the TUI closes; the
+`tests/tui/config/run_options.yaml`. They stay until the TUI closes; the
 line "Options" shows what the next pytest run gets, `none` when all have
 their default value. T1–T8 and the scenarios get none.
 
@@ -150,7 +151,7 @@ To play the touch operator tests (`cases/test_touch.py`):
 
 With the operator option, a run of the whole suite waits for the operator too:
 clear it before leaving the board. A TUI started with a variable set, such as
-`HIL_OPERATOR=1 python3 tests/host/tui/hil_tui.py`, opens with that option.
+`HIL_OPERATOR=1 python3 tests/tui/hil_tui.py`, opens with that option.
 
 ### Purpose of T1–T8
 
@@ -166,7 +167,7 @@ lists the eight tests. Purpose is grey on the pytest and scenario nodes.
 | Expected | What the board must answer |
 | Runs after | The tests it needs first, for T7 only |
 
-The texts come from `tests/host/config/rx_purposes.yaml`, one entry per id of
+The texts come from `tests/tui/config/rx_purposes.yaml`, one entry per id of
 `uart_rx.yaml`; a changed test needs its entry updated there. A test without
 an entry shows "no description" in red, and an unreadable file shows its
 error at the top of the window: the TUI goes on. Purpose also works during a
@@ -210,7 +211,7 @@ failure, the last request and the records received for it.
 After a run killed with the TUI, rebuild the report from `events.jsonl`:
 
 ```bash
-python3 tests/host/tui/core/report.py work/hil-results/<date-time>-<suite>
+python3 tests/tui/core/report.py work/hil-results/<date-time>-<suite>
 ```
 
 The report is then `INTERRUPTED` and counts only the tests that ran. Open the
@@ -224,7 +225,7 @@ is loaded only on request. Without it, pytest, `ci/scripts/hil.sh` and
 Jenkins are unchanged. It can also be run by hand:
 
 ```bash
-PYTHONPATH=tests/host/tui/plugins python3 -m pytest tests/host/hil -m smoke \
+PYTHONPATH=tests/tui/plugins python3 -m pytest tests/host/hil -m smoke \
     -p hil_events --hil-events /tmp/ev.jsonl
 tail -f /tmp/ev.jsonl    # In another terminal: the run, live
 ```
