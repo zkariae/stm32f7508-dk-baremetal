@@ -29,17 +29,18 @@ run.json), the timeouts that differ from section 8.1, and for each failure the l
 The page is one file: no script, no external resource, every text escaped.
 Command line, for a run killed with the TUI (no port, no board):
 
-    python3 tests/host/tui/core/report.py work/hil-results/<run>
+    python3 tests/tui/core/report.py work/hil-results/<run>
 
 No Textual import.
 
-Version: 1.2
-Date: 23/11/2026
+Version: 1.3
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
   1.1  10/11/2026  Fix a test killed after its setup shown as PASS: finished only with a counted report.
   1.2  23/11/2026  Run options line.
+  1.3  04/12/2026  Docstring: the TUI is in tests/tui.
 """
 
 import argparse
