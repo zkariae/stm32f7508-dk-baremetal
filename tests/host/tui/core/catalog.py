@@ -1,8 +1,9 @@
 """Command catalogue of the TUI: loading, CAPS merge and argument checks.
 
-CAPS gives the command names only; tests/host/config/commands.yaml tells how
-to ask for each command (README.md section 4.2). This module is the only
-place that knows the argument types, so ui/ holds no command name (C1, C5).
+CAPS gives the command names only; commands.yaml (folder TUI_CONFIG of
+core/paths.py) tells how to ask for each command (README.md section 4.2).
+This module is the only place that knows the argument types, so ui/ holds
+no command name (C1, C5).
 The rules come from tests/protocol.md section 6, never from the firmware.
 
 Checks between arguments (QSPI_READ addr + len, QSPI_WRITE page) stay with
@@ -20,13 +21,14 @@ stay in hexadecimal.
 
 No Textual or pyserial import: the catalogue tests need no installation.
 
-Version: 1.2
-Date: 26/11/2026
+Version: 1.3
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  25/11/2026  Add the text type: typed in ASCII, sent in hexadecimal.
   1.2  26/11/2026  Colour names of colors.yaml for the color type, sent in hexadecimal.
+  1.3  04/12/2026  Default paths from core/paths.py.
 """
 
 import enum
@@ -36,10 +38,11 @@ from pathlib import Path
 
 import yaml
 
-_REPO = Path(__file__).resolve().parents[4]
-DEFAULT_CATALOGUE = _REPO / "tests" / "host" / "config" / "commands.yaml"
-DEFAULT_HEADER = _REPO / "tests" / "firmware" / "hil_bench" / "inc" / "hil_protocol.h"
-DEFAULT_COLORS = _REPO / "tests" / "host" / "config" / "colors.yaml"
+from core.paths import HOST_CONFIG, PROTOCOL_HEADER, TUI_CONFIG
+
+DEFAULT_CATALOGUE = TUI_CONFIG / "commands.yaml"
+DEFAULT_HEADER = PROTOCOL_HEADER
+DEFAULT_COLORS = HOST_CONFIG / "colors.yaml"
 
 SCHEMA_VERSION = 1
 NAME_MAX_LEN = 32  # HIL_CMD_NAME_MAX_LEN in hil_protocol.h
