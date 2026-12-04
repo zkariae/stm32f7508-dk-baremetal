@@ -5,8 +5,8 @@
 \brief      Declarative pipeline of the Multibranch job: build, then the board tests.
 
 \author     Z. BEN-AKKA
-\version    1.2
-\date       13/11/2026
+\version    1.3
+\date       04/12/2026
 
 \details
   Read by the Multibranch Pipeline job (Script Path ci/Jenkinsfile), see
@@ -16,7 +16,7 @@
   GitHub Branch Source publishes the result as the status
   continuous-integration/jenkins/pr-merge required by the rulesets.
 
-  A pull request that touches only the TUI (tests/host/tui), the plans
+  A pull request that touches only the TUI (tests/tui), the plans
   (work/doc_zak) or Markdown files skips the board stages: none of them
   reaches the firmware or tests/host/hil, and Build still runs the TUI
   tests. The files of a pull request are those changed since the common
@@ -30,6 +30,7 @@
 | 1.0     | 03/11/2026 | Z. BEN-AKKA | Initial version. |
 | 1.1     | 13/11/2026 | Z. BEN-AKKA | Skip the board stages when a pull request touches only the TUI or documentation. |
 | 1.2     | 13/11/2026 | Z. BEN-AKKA | Compare the pull request with the base of its target: a branch from the target tip has no merge commit. |
+| 1.3     | 04/12/2026 | Z. BEN-AKKA | The TUI is in tests/tui. |
 ****************************
 */
 
@@ -65,7 +66,7 @@ pipeline {
           def files = known ? sh(returnStdout: true, script: "git diff --name-only '${target}...HEAD'").trim() : ''
           echo "Files of the pull request:\n${files ?: '(unknown)'}"
           // A file outside the TUI and the documentation, or no list: the board stages are needed
-          def other = !files || files.split('\n').any { !(it ==~ /(tests\/host\/tui\/.*|work\/doc_zak\/.*|.*\.md)/) }
+          def other = !files || files.split('\n').any { !(it ==~ /(tests\/tui\/.*|work\/doc_zak\/.*|.*\.md)/) }
           env.BOARD_TESTS = other ? 'run' : 'skip'
           echo "Board stages: ${env.BOARD_TESTS}"
         }

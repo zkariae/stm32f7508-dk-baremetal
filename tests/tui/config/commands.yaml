@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 # ****************************
-# \file       tests/host/config/commands.yaml
+# \file       tests/tui/config/commands.yaml
 # \brief      HIL command catalogue: arguments, defaults and effects of each command.
 #
 # \author     Z. BEN-AKKA
-# \version    1.7
-# \date       30/11/2026
+# \version    1.8
+# \date       04/12/2026
 #
 # \details
 #   CAPS gives the command names only; this catalogue tells how to ask for
-#   each command, so the TUI builds its forms from data (tests/host/tui/
-#   README.md section 4.2). Source: tests/protocol.md section 6, not the
+#   each command, so the TUI builds its forms from data (tests/tui/README.md
+#   section 4.2). Source: tests/protocol.md section 6, not the
 #   firmware. The order follows the CAPS list of protocol 2.0.
 #
 #   Entry fields:
@@ -30,11 +30,12 @@
 #     text      bytes: [min, max]; typed in ASCII, sent as hexdata.
 #     letter    min, max: one uppercase letter.
 #     color     RGB565, 0x and 1 to 4 digits (section 6.12), or a name or
-#               alias of colors.yaml, sent as its value; default in 0x.
+#               alias of tests/host/config/colors.yaml, sent as its value;
+#               default in 0x.
 #
 #   Checks between arguments (QSPI_READ and QSPI_DUMP addr + len, QSPI_WRITE page) stay
 #   with the firmware, which answers INVALID_ARGUMENT. Timeouts come from
-#   bench.yaml. The defaults are safe on the board: QSPI writes stay in the
+#   tests/host/config/bench.yaml. The defaults are safe on the board: QSPI writes stay in the
 #   test area and writing FF changes no bit.
 #
 # \section commands_yaml_version_history Version history
@@ -48,6 +49,7 @@
 # | 1.5     | 26/11/2026 | Z. BEN-AKKA | Add the TOUCH_DRAW drawing mode (protocol 1.6). |
 # | 1.6     | 27/11/2026 | Z. BEN-AKKA | Describe the colour names of the color type. |
 # | 1.7     | 30/11/2026 | Z. BEN-AKKA | Add QSPI_DUMP (protocol 2.0). |
+# | 1.8     | 04/12/2026 | Z. BEN-AKKA | Moved to tests/tui/config; colors.yaml and bench.yaml named by their path. |
 # ****************************
 
 schema_version: 1

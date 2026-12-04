@@ -3,7 +3,7 @@
 Loaded only on request, the pytest configuration is unchanged (README.md
 section 4.3):
 
-    PYTHONPATH=tests/host/tui/plugins python3 -m pytest tests/host/hil \\
+    PYTHONPATH=tests/tui/plugins python3 -m pytest tests/host/hil \\
         -p hil_events --hil-events work/hil-results/<run>/events.jsonl
 
 Without --hil-events the plugin does nothing. Each event is one JSON object
@@ -32,12 +32,13 @@ exception class is recognised by name, so the plugin needs no import of
 the HIL adapters. A write error never fails the tests: the plugin prints one
 line on stderr and stops writing.
 
-Version: 1.1
-Date: 03/12/2026
+Version: 1.2
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  03/12/2026  Docstring: RUN cmake records.
+  1.2  04/12/2026  Docstring: the TUI is in tests/tui.
 """
 
 import json

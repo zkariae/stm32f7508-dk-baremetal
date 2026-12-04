@@ -4,16 +4,17 @@
 # \brief      Colour names and their RGB565 values, for the host tests that draw on the LCD.
 #
 # \author     Z. BEN-AKKA
-# \version    1.1
-# \date       27/11/2026
+# \version    1.2
+# \date       04/12/2026
 #
 # \details
 #   Turns a colour name into the RGB565 value of a color argument
 #   (tests/protocol.md section 6.12): LCD_FILL, LCD_CIRCLE, LCD_LINE,
 #   LCD_TEXT color and bg, TOUCH_DRAW color. Read by:
 #     - tests/host/hil/cases/test_touch.py, the drawing test (HIL_DRAW_COLOR);
-#     - the TUI Options window, through values_from of run_options.yaml;
-#     - the TUI command catalogue (tui/core/catalog.py): the list of each
+#     - the TUI Options window, through values_from of
+#       tests/tui/config/run_options.yaml;
+#     - the TUI command catalogue (tests/tui/core/catalog.py): the list of each
 #       color field, and the colour names of the scenario args.
 #
 #   Names are matched without case; the aliases are the French names.
@@ -33,6 +34,7 @@
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 20/11/2026 | Z. BEN-AKKA | Initial version. |
 # | 1.1     | 27/11/2026 | Z. BEN-AKKA | Name every reader and the rules checked by the TUI. |
+# | 1.2     | 04/12/2026 | Z. BEN-AKKA | The TUI readers are in tests/tui. |
 # ****************************
 
 schema_version: 1

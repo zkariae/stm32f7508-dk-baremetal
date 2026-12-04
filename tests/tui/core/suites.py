@@ -2,7 +2,7 @@
 
 Nothing is written in the TUI: each family is read again at each discovery,
 so a new test, a new T entry or a new scenario file shows up without any
-change in tests/host/tui/ (C5).
+change in the TUI folder (C5).
 
   - pytest: tests/host/hil is collected in a subprocess with the hil_events
     plugin (plugins/hil_events.py); the tests come from its collected event,
@@ -13,7 +13,7 @@ change in tests/host/tui/ (C5).
     uart_rx_check.py refuses a test whose after entries do not run before it
     in the same run, so rx_selection() adds them, in plan order (T7 needs T3
     to T6).
-  - scenario: the YAML files of tests/host/tui/scenarios, through
+  - scenario: the YAML files of scenarios/ in the TUI folder, through
     core/scenario.py; a bad file is an error of the family, the others stay.
 
 discover_all() keeps a failure inside its family: with pytest broken, T1-T8
@@ -22,11 +22,12 @@ and the scenarios are still offered.
 Not done here: building the run commands and running them (runner.py), and
 the display (tests_pane.py). No Textual import.
 
-Version: 1.0
-Date: 10/11/2026
+Version: 1.1
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  10/11/2026  Initial version.
+  1.1  04/12/2026  Paths from core/paths.py; the scenario label names the folder from the repository root.
 """
 
 import json
@@ -40,13 +41,12 @@ import yaml
 
 from core import scenario as scenarios
 from core.catalog import Catalog
+from core.paths import HIL_DIR, REPO, RX_CHECK, TUI_DIR
 
-TUI_DIR = Path(__file__).resolve().parents[1]
-REPO = TUI_DIR.parents[2]
-HIL_DIR = REPO / "tests" / "host" / "hil"
 PLUGINS_DIR = TUI_DIR / "plugins"
-RX_PLAN = REPO / "tests" / "host" / "rx_check" / "plans" / "uart_rx.yaml"
+RX_PLAN = RX_CHECK.parent / "plans" / "uart_rx.yaml"
 SCENARIOS_DIR = TUI_DIR / "scenarios"
+SCENARIOS_LABEL = f"Scenarios ({SCENARIOS_DIR.relative_to(REPO).as_posix()})"
 COLLECT_TIMEOUT = 60.0  # Seconds; a collection takes about one second
 ERROR_LINES = 5  # Last stderr lines kept in a collection error
 EXIT_NO_TESTS = 5  # pytest: nothing collected, not an error
@@ -167,7 +167,7 @@ def rx_selection(ids: list, suite: Suite) -> list:
 
 def discover_scenarios(catalog: Catalog, folder: Path | str = SCENARIOS_DIR) -> Suite:
     """Scenario files of a folder; a bad file is kept as an error of the family."""
-    suite = Suite("scenario", "Scenarios (tests/host/tui/scenarios)")
+    suite = Suite("scenario", SCENARIOS_LABEL)
     found, suite.errors = scenarios.load_all(folder, catalog)
     for item in found:
         suite.items.append(Item(item.path.name, item.name, "scenarios"))
@@ -182,7 +182,7 @@ def discover_all(catalog: Catalog, work_dir: Path | str, tests: Path | str = HIL
     families = [
         ("pytest", "pytest (tests/host/hil)", lambda: discover_pytest(work_dir, tests)),
         ("rx_check", "UART RX T1-T8 (uart_rx_check.py)", lambda: discover_rx(plan)),
-        ("scenario", "Scenarios (tests/host/tui/scenarios)", lambda: discover_scenarios(catalog, folder)),
+        ("scenario", SCENARIOS_LABEL, lambda: discover_scenarios(catalog, folder)),
     ]
     suites = []
     for kind, name, discover in families:

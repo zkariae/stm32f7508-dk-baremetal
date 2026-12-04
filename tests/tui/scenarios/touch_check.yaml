@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # ****************************
-# \file       tests/host/tui/scenarios/touch_check.yaml
+# \file       tests/tui/scenarios/touch_check.yaml
 # \brief      Scenario: read the touch controller identity, then no touch and one finger.
 #
 # \author     Z. BEN-AKKA
-# \version    1.1
-# \date       23/11/2026
+# \version    1.2
+# \date       04/12/2026
 #
 # \details
 #   Played by the TUI in the open session (README.md section 4.5, format in
@@ -23,6 +23,7 @@
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 20/11/2026 | Z. BEN-AKKA | Initial version. |
 # | 1.1     | 23/11/2026 | Z. BEN-AKKA | One prompt instead of three; keep the finger on the screen while answering. |
+# | 1.2     | 04/12/2026 | Z. BEN-AKKA | Moved to tests/tui/scenarios. |
 # ****************************
 
 name: Touch check
