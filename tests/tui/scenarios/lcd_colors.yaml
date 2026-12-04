@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # ****************************
-# \file       tests/host/tui/scenarios/lcd_colors.yaml
+# \file       tests/tui/scenarios/lcd_colors.yaml
 # \brief      Scenario: fill the LCD with each primary colour, read two corners back, ask the operator.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
-# \date       10/11/2026
+# \version    1.1
+# \date       04/12/2026
 #
 # \details
 #   Played by the TUI in the open session (README.md section 4.5, format in
@@ -22,6 +22,7 @@
 # | Version | Date       | Author      | Description      |
 # |:-------:|:----------:|:------------|:-----------------|
 # | 1.0     | 10/11/2026 | Z. BEN-AKKA | Initial version. |
+# | 1.1     | 04/12/2026 | Z. BEN-AKKA | Moved to tests/tui/scenarios. |
 # ****************************
 
 name: LCD colour check
