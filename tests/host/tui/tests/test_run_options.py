@@ -1,6 +1,7 @@
 """Host tests of the run options: the file, the values and the environment of a run.
 
-No board, no Textual. The files of these tests are written in tmp_path; the
+No board, no Textual. The files of these tests are written in tmp_path; a
+values file given from the repository root is the real colors.yaml. The
 real run_options.yaml is loaded too, and checked against its sources:
 test_touch.py must read every variable, and no file of ui/, core/, plugins/
 or hil_tui.py may name one, so a new option never needs the TUI code.
@@ -8,21 +9,23 @@ or hil_tui.py may name one, so a new option never needs the TUI code.
 Not tested here: the Options window (test_ui_options.py) and the environment
 that reaches pytest (test_runner.py).
 
-Version: 1.0
-Date: 23/11/2026
+Version: 1.1
+Date: 04/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  23/11/2026  Initial version.
+  1.1  04/12/2026  Paths from core/paths.py; values_from.file from the repository root, absolute, empty and "..".
 """
 
 from pathlib import Path
 
 import pytest
 
+from core.paths import HIL_DIR, HOST_CONFIG, REPO, TUI_DIR
 from core.run_options import DEFAULT_FILE, OptionsError, ValueRefused, load
 
-TUI_DIR = Path(__file__).resolve().parents[1]
-TEST_TOUCH = TUI_DIR.parent / "hil" / "cases" / "test_touch.py"
+TEST_TOUCH = HIL_DIR / "cases" / "test_touch.py"
+ROOT_COLORS = (HOST_CONFIG / "colors.yaml").relative_to(REPO).as_posix()  # The real file, from the root
 
 COLORS = """\
 colors:
@@ -77,6 +80,11 @@ BAD = {
     "other": (GOOD.replace(', hint: "0x and 4 digits"', ""), "FAKE_COLOUR.other: must be {pattern, hint}"),
     "no-values-file": (GOOD.replace("file: colors.yaml", "file: missing.yaml"), "FAKE_COLOUR.values_from:"),
     "values-elsewhere": (GOOD.replace("file: colors.yaml", "file: ../colors.yaml"), "FAKE_COLOUR.values_from.file:"),
+    "values-dotdot": (GOOD.replace("file: colors.yaml", "file: tests/../colors.yaml"), "FAKE_COLOUR.values_from.file:"),
+    "values-absolute": (GOOD.replace("file: colors.yaml", f"file: {HOST_CONFIG / 'colors.yaml'}"),
+                        "FAKE_COLOUR.values_from.file:"),
+    "values-empty": (GOOD.replace("file: colors.yaml", 'file: ""'), "FAKE_COLOUR.values_from.file:"),
+    "values-root-missing": (GOOD.replace("file: colors.yaml", "file: tests/missing.yaml"), "FAKE_COLOUR.values_from:"),
     "values-key": (GOOD.replace("key: colors", "key: tints"), "tints of colors.yaml must be a non-empty mapping"),
     "no-options": ("schema_version: 1\noptions: {}\n", "options must be a non-empty mapping"),
     "version": (GOOD.replace("schema_version: 1", "schema_version: 2"), "schema_version must be 1"),
@@ -91,6 +99,14 @@ def test_bad_file_names_the_field(tmp_path, text, message):
     with pytest.raises(OptionsError) as failure:
         load(write(tmp_path, text))
     assert message in str(failure.value)
+
+
+def test_values_file_from_the_root(tmp_path):
+    """A path with "/" starts at the repository root, not at the folder of the options file."""
+    options = load(write(tmp_path, GOOD.replace("file: colors.yaml", f"file: {ROOT_COLORS}"), colors="not: used\n"))
+    colour = options.options[1]
+    assert ("red", ("rouge",)) in colour.choices
+    assert colour.check("rouge") == "red"
 
 
 def test_missing_file(tmp_path):
