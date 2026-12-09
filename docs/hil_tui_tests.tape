@@ -5,7 +5,7 @@
 # \brief      VHS script that records a run of cases/test_led.py in the HIL TUI.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
+# \version    1.1
 # \date       09/12/2026
 #
 # \details
@@ -15,13 +15,15 @@
 #   and miniterm closed. From the repository root:
 #     vhs docs/hil_tui_tests.tape
 #   Output: docs/hil_tui_tests.gif. The key path (Ctrl+O, 2 Tab from
-#   Disconnect to the tree, 3 Down to cases/test_led.py, Space, 2 Tab to
-#   Run) follows the focus order of tests/tui/ui/tests_pane.py.
+#   Disconnect to the tree, 3 Down to cases/test_led.py, Space, Enter to
+#   open it, 2 Tab to Run) follows the focus order of
+#   tests/tui/ui/tests_pane.py.
 #
 # \section hil_tui_tests_tape_version_history Version history
-# | Version | Date       | Author      | Description      |
-# |:-------:|:----------:|:------------|:-----------------|
-# | 1.0     | 09/12/2026 | Z. BEN-AKKA | Initial version. |
+# | Version | Date       | Author      | Description                                          |
+# |:-------:|:----------:|:------------|:-----------------------------------------------------|
+# | 1.0     | 09/12/2026 | Z. BEN-AKKA | Initial version.                                     |
+# | 1.1     | 09/12/2026 | Z. BEN-AKKA | Open cases/test_led.py once marked: its tests show.  |
 # ****************************
 # */
 
@@ -60,6 +62,9 @@ Down 3
 Sleep 500ms
 Space
 Sleep 1s
+# Open it: its 10 tests show, marked; the cursor stays on the file
+Enter
+Sleep 1500ms
 
 # Results log, then Run
 Tab 2
