@@ -1,0 +1,211 @@
+<!--
+  SPDX-License-Identifier: MIT
+  ****************************
+  \file       docs/images/architecture.svg
+  \brief      Architecture of the HIL bench, host to firmware.
+
+  \author     Z. BEN-AKKA
+  \version    1.1
+  \date       10/12/2026
+
+  \details
+    Hand-written SVG. Layers from the host tools down to the hardware;
+    the vertical bar is tests/protocol.md, shared by both endpoints.
+
+  \section architecture_svg_version_history Version history
+  | Version | Date       | Author      | Description      |
+  |:-:|:-:|:-|:-|
+  | 1.0     | 09/12/2026 | Z. BEN-AKKA | Initial version. |
+  | 1.1     | 10/12/2026 | Z. BEN-AKKA | Moved to docs/images for the project README. |
+  ****************************
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 850" font-family="Segoe UI, system-ui, Helvetica, Arial, sans-serif">
+  <style>
+    text { text-anchor: middle; dominant-baseline: central; fill: #1f1f1f; font-size: 13px; }
+    .layer { font-size: 15px; font-weight: 700; }
+    .title { font-size: 14px; font-weight: 700; }
+    .small { font-size: 11px; }
+    .white { fill: #ffffff; }
+    .bold { font-weight: 700; }
+    .left { text-anchor: start; }
+    .tool { fill: #F8CBAD; stroke: #C55A11; stroke-width: 1; }
+    .bar { fill: #9DC3E6; stroke: #2E75B6; stroke-width: 1; }
+    .comp { fill: #DEEBF7; stroke: #2E75B6; stroke-width: 1; }
+    .core { fill: #A9D18E; stroke: #548235; stroke-width: 1; }
+    .cmd { fill: #ED7D31; stroke: #C55A11; stroke-width: 1; }
+    .bsp { fill: #C5E0B4; stroke: #548235; stroke-width: 1; }
+    .hw { fill: #FFE699; stroke: #BF9000; stroke-width: 1; }
+    .group { fill: none; stroke: #7F7F7F; stroke-width: 1.2; stroke-dasharray: 6 4; }
+  </style>
+
+  <rect x="0" y="0" width="1260" height="850" fill="#ffffff"/>
+
+  <!-- ============ Layer labels ============ -->
+  <text class="layer" x="78" y="77">Host Tools</text>
+  <text class="layer" x="78" y="170">Host Adapters</text>
+  <text class="layer" x="78" y="287">Link</text>
+  <text class="layer" x="78" y="455">Firmware</text>
+  <text class="layer" x="78" y="475">hil-bench</text>
+  <text class="layer" x="78" y="615">Board</text>
+  <text class="layer" x="78" y="635">Drivers</text>
+  <text class="layer" x="78" y="737">Hardware</text>
+
+  <!-- ============ Host tools ============ -->
+  <rect class="tool" x="160" y="30" width="252" height="40" rx="6"/>
+  <text x="286" y="50">Jenkins (ci/Jenkinsfile)</text>
+  <rect class="tool" x="436" y="30" width="252" height="40" rx="6"/>
+  <text x="562" y="50">HIL TUI (tests/tui)</text>
+  <rect class="tool" x="712" y="30" width="252" height="40" rx="6"/>
+  <text x="838" y="50">pytest cases/</text>
+  <rect class="tool" x="988" y="30" width="252" height="40" rx="6"/>
+  <text x="1114" y="50">pytest unit/ (fake firmware)</text>
+
+  <rect class="tool" x="160" y="84" width="252" height="40" rx="6"/>
+  <text x="286" y="104">rx_check (UART T1–T8)</text>
+  <rect class="tool" x="436" y="84" width="252" height="40" rx="6"/>
+  <text x="562" y="104">qspi_dump</text>
+  <rect class="tool" x="712" y="84" width="252" height="40" rx="6"/>
+  <text x="838" y="104">miniterm</text>
+  <rect class="tool" x="988" y="84" width="252" height="40" rx="6"/>
+  <text x="1114" y="104">CMake (add_image)</text>
+
+  <!-- ============ Host adapters bar ============ -->
+  <rect class="bar" x="160" y="150" width="990" height="40" rx="6"/>
+  <text x="655" y="170">serial_adapter  |  board  |  programmer  |  outcomes  |  bench.yaml</text>
+
+  <!-- ============ Link ============ -->
+  <rect class="group" x="160" y="205" width="990" height="165" rx="6"/>
+  <text class="title" x="655" y="222">ST-LINK (USB)</text>
+
+  <rect class="comp" x="175" y="236" width="645" height="32" rx="6"/>
+  <text x="497.5" y="252">Virtual COM port ↔ USART1 · 115200 8N1 · no flow control</text>
+  <rect class="comp" x="840" y="236" width="295" height="32" rx="6"/>
+  <text x="987.5" y="252">SWD · OpenOCD</text>
+
+  <rect class="comp" x="175" y="278" width="645" height="32" rx="6"/>
+  <text x="497.5" y="294">One record per line · CRLF · printable ASCII · ≤ 128 bytes</text>
+  <rect class="comp" x="840" y="278" width="295" height="32" rx="6"/>
+  <text x="987.5" y="294">Flash (&lt;image&gt;-flash)</text>
+
+  <rect class="comp" x="175" y="320" width="99" height="32" rx="6"/>
+  <text x="224.5" y="336">CMD ↓</text>
+  <rect class="comp" x="284.2" y="320" width="99" height="32" rx="6"/>
+  <text x="333.7" y="336">READY ↑</text>
+  <rect class="comp" x="393.4" y="320" width="99" height="32" rx="6"/>
+  <text x="442.9" y="336">DATA ↑</text>
+  <rect class="comp" x="502.6" y="320" width="99" height="32" rx="6"/>
+  <text x="552.1" y="336">RESULT ↑</text>
+  <rect class="comp" x="611.8" y="320" width="99" height="32" rx="6"/>
+  <text x="661.3" y="336">END ↑</text>
+  <rect class="comp" x="721" y="320" width="99" height="32" rx="6"/>
+  <text x="770.5" y="336">ERROR ↑</text>
+  <rect class="comp" x="840" y="320" width="295" height="32" rx="6"/>
+  <text x="987.5" y="336">Reset (reset, reset-sw)</text>
+
+  <!-- ============ Firmware: protocol core ============ -->
+  <rect class="group" x="160" y="385" width="480" height="160" rx="6"/>
+  <text class="title" x="400" y="402">Protocol core</text>
+
+  <rect class="core" x="175" y="416" width="215" height="32" rx="6"/>
+  <text x="282.5" y="432">line (framing)</text>
+  <rect class="core" x="410" y="416" width="215" height="32" rx="6"/>
+  <text x="517.5" y="432">protocol (records)</text>
+  <rect class="core" x="175" y="458" width="215" height="32" rx="6"/>
+  <text x="282.5" y="474">dispatch (routing)</text>
+  <rect class="core" x="410" y="458" width="215" height="32" rx="6"/>
+  <text x="517.5" y="474">reset_cause</text>
+  <rect class="core" x="175" y="500" width="215" height="32" rx="6"/>
+  <text x="282.5" y="516">main (banner, 216 MHz)</text>
+  <rect class="core" x="410" y="500" width="215" height="32" rx="6"/>
+  <text x="517.5" y="516">hil_protocol.h</text>
+
+  <!-- ============ Firmware: command handlers ============ -->
+  <rect class="cmd" x="660" y="385" width="220" height="48" rx="6"/>
+  <text class="white bold" x="770" y="401">commands.c</text>
+  <text class="white small" x="770" y="419">HELLO CAPS LED QSPI GPIO</text>
+  <rect class="cmd" x="660" y="441" width="220" height="48" rx="6"/>
+  <text class="white bold" x="770" y="457">lcd_commands.c</text>
+  <text class="white small" x="770" y="475">LCD_*</text>
+  <rect class="cmd" x="660" y="497" width="220" height="48" rx="6"/>
+  <text class="white bold" x="770" y="513">touch_commands.c</text>
+  <text class="white small" x="770" y="531">TOUCH_*</text>
+
+  <!-- ============ Board support (tall block) ============ -->
+  <rect class="bsp" x="900" y="385" width="250" height="305" rx="6"/>
+  <text class="title" x="1025" y="420">Board support</text>
+  <text class="small" x="1025" y="440">stm32f7508-dk (submodule)</text>
+  <text x="1025" y="490">startup.c</text>
+  <text x="1025" y="520">board.c / board.h</text>
+  <text x="1025" y="550">mcu.h (RM0385)</text>
+  <text x="1025" y="580">internal-flash.ld</text>
+  <text x="1025" y="610">qspi.ld</text>
+
+  <!-- ============ Board drivers ============ -->
+  <rect class="group" x="160" y="560" width="720" height="130" rx="6"/>
+  <text class="title" x="520" y="577">board/common (submodule)</text>
+
+  <rect class="comp" x="175" y="592" width="105" height="34" rx="6"/>
+  <text x="227.5" y="609">uart</text>
+  <rect class="comp" x="292" y="592" width="105" height="34" rx="6"/>
+  <text x="344.5" y="609">led</text>
+  <rect class="comp" x="409" y="592" width="105" height="34" rx="6"/>
+  <text x="461.5" y="609">gpio</text>
+  <rect class="comp" x="526" y="592" width="105" height="34" rx="6"/>
+  <text x="578.5" y="609">qspi</text>
+  <rect class="comp" x="643" y="592" width="105" height="34" rx="6"/>
+  <text x="695.5" y="609">ltdc</text>
+  <rect class="comp" x="760" y="592" width="105" height="34" rx="6"/>
+  <text x="812.5" y="609">fb</text>
+
+  <rect class="comp" x="175" y="640" width="105" height="34" rx="6"/>
+  <text x="227.5" y="657">text</text>
+  <rect class="comp" x="292" y="640" width="105" height="34" rx="6"/>
+  <text x="344.5" y="657">font</text>
+  <rect class="comp" x="409" y="640" width="105" height="34" rx="6"/>
+  <text x="461.5" y="657">touch</text>
+  <rect class="comp" x="526" y="640" width="105" height="34" rx="6"/>
+  <text x="578.5" y="657">i2c</text>
+  <rect class="comp" x="643" y="640" width="105" height="34" rx="6"/>
+  <text x="695.5" y="657">rcc</text>
+  <rect class="comp" x="760" y="640" width="105" height="34" rx="6"/>
+  <text x="812.5" y="657">delay</text>
+
+  <!-- ============ Cross-cutting: protocol specification ============ -->
+  <rect class="bar" x="1170" y="150" width="70" height="540" rx="6"/>
+  <text class="bold" x="1194" y="420" transform="rotate(-90 1194 420)">tests/protocol.md — protocol 2.0</text>
+  <text class="small" x="1216" y="420" transform="rotate(-90 1216 420)">records · versioning · error codes · timeouts</text>
+
+  <!-- ============ Hardware ============ -->
+  <rect class="hw" x="160" y="715" width="166" height="44" rx="6"/>
+  <text x="243" y="737">STM32F750N8 Cortex-M7</text>
+  <rect class="hw" x="342.8" y="715" width="166" height="44" rx="6"/>
+  <text x="425.8" y="737">LD1</text>
+  <rect class="hw" x="525.6" y="715" width="166" height="44" rx="6"/>
+  <text x="608.6" y="737">N25Q128A QSPI flash</text>
+  <rect class="hw" x="708.4" y="715" width="166" height="44" rx="6"/>
+  <text x="791.4" y="737">LCD 480×272</text>
+  <rect class="hw" x="891.2" y="715" width="166" height="44" rx="6"/>
+  <text x="974.2" y="737">FT5336 touch (I2C3)</text>
+  <rect class="hw" x="1074" y="715" width="166" height="44" rx="6"/>
+  <text x="1157" y="737">ST-LINK (on board)</text>
+
+  <!-- ============ Legend ============ -->
+  <rect class="tool" x="160" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="182" y="793">Host tools</text>
+  <rect class="bar" x="280" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="302" y="793">Host adapters, specification</text>
+  <rect class="comp" x="470" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="492" y="793">Link, drivers</text>
+  <rect class="core" x="590" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="612" y="793">Protocol core</text>
+  <rect class="cmd" x="710" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="732" y="793">Command handlers</text>
+  <rect class="bsp" x="850" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="872" y="793">Board support</text>
+  <rect class="hw" x="970" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="992" y="793">Hardware</text>
+  <rect class="group" x="1080" y="785" width="16" height="16" rx="3"/>
+  <text class="small left" x="1102" y="793">Group</text>
+
+  <text class="small left" x="160" y="828" fill="#595959">HIL bench architecture, host ↔ firmware · protocol 2.0 · hil-bench fw 2.0.0</text>
+</svg>
