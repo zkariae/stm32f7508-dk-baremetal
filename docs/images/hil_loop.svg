@@ -1,0 +1,122 @@
+<!--
+  SPDX-License-Identifier: MIT
+  ****************************
+  \file       docs/images/hil_loop.svg
+  \brief      Hardware-in-the-Loop: host and firmware over the UART link.
+
+  \author     Z. BEN-AKKA
+  \version    1.1
+  \date       10/12/2026
+
+  \details
+    Hand-written SVG. The host sends CMD records, the firmware runs them
+    on the hardware under test and answers with RESULT then END
+    (tests/protocol.md, sections 5.1 and 5.2.1; example from section 6.4).
+
+  \section hil_loop_svg_version_history Version history
+  | Version | Date       | Author      | Description      |
+  |:-:|:-:|:-|:-|
+  | 1.0     | 09/12/2026 | Z. BEN-AKKA | Initial version. |
+  | 1.1     | 10/12/2026 | Z. BEN-AKKA | Moved to docs/images for the project README. |
+  ****************************
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 560" font-family="Segoe UI, system-ui, Helvetica, Arial, sans-serif">
+  <style>
+    text { text-anchor: middle; dominant-baseline: central; fill: #1f1f1f; font-size: 13px; }
+    .h1 { font-size: 18px; font-weight: 700; }
+    .title { font-size: 15px; font-weight: 700; }
+    .dir { font-size: 13px; font-weight: 700; }
+    .small { font-size: 11px; }
+    .note { font-size: 11px; fill: #595959; }
+    .mono { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 12px; }
+    .white { fill: #ffffff; font-weight: 700; }
+    .left { text-anchor: start; }
+    .right { text-anchor: end; }
+    .host { fill: #9DC3E6; stroke: #2E75B6; stroke-width: 1; }
+    .comp { fill: #DEEBF7; stroke: #2E75B6; stroke-width: 1; }
+    .fw { fill: #C5E0B4; stroke: #548235; stroke-width: 1; }
+    .core { fill: #A9D18E; stroke: #548235; stroke-width: 1; }
+    .cmd { fill: #ED7D31; stroke: #C55A11; stroke-width: 1; }
+    .hw { fill: #FFE699; stroke: #BF9000; stroke-width: 1; }
+    .cell-req-type { fill: #2E75B6; stroke: #1F4E79; stroke-width: 1; }
+    .cell-req { fill: #DEEBF7; stroke: #2E75B6; stroke-width: 1; }
+    .cell-rsp-type { fill: #548235; stroke: #385723; stroke-width: 1; }
+    .cell-rsp { fill: #E2F0D9; stroke: #548235; stroke-width: 1; }
+    .link { fill: #F2F2F2; stroke: #7F7F7F; stroke-width: 1; stroke-dasharray: 6 4; }
+  </style>
+
+  <defs>
+    <marker id="head-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2E75B6"/>
+    </marker>
+    <marker id="head-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#548235"/>
+    </marker>
+    <marker id="head-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7F7F7F"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="560" fill="#ffffff"/>
+
+  <text class="h1" x="550" y="40">Hardware-in-the-Loop: host ↔ firmware</text>
+
+  <!-- ============ Host ============ -->
+  <rect class="host" x="40" y="90" width="260" height="280" rx="8"/>
+  <text class="title" x="170" y="115">Host (PC)</text>
+  <rect class="comp" x="60" y="150" width="220" height="40" rx="6"/>
+  <text x="170" y="170">pytest · HIL TUI</text>
+  <rect class="comp" x="60" y="210" width="220" height="40" rx="6"/>
+  <text x="170" y="230">serial_adapter</text>
+  <rect class="comp" x="60" y="270" width="220" height="40" rx="6"/>
+  <text x="170" y="290">/dev/ttyACM0</text>
+
+  <!-- ============ Firmware ============ -->
+  <rect class="fw" x="800" y="90" width="260" height="280" rx="8"/>
+  <text class="title" x="930" y="110">hil-bench firmware</text>
+  <text class="small" x="930" y="128">STM32F750N8 (Cortex-M7)</text>
+  <rect class="comp" x="820" y="150" width="220" height="40" rx="6"/>
+  <text x="930" y="170">USART1 driver (uart)</text>
+  <rect class="core" x="820" y="210" width="220" height="40" rx="6"/>
+  <text x="930" y="230">line → protocol → dispatch</text>
+  <rect class="cmd" x="820" y="270" width="220" height="40" rx="6"/>
+  <text class="white" x="930" y="290">Command handlers</text>
+
+  <!-- ============ Host → Firmware ============ -->
+  <text class="dir" x="550" y="103" fill="#1F4E79">Host → Firmware</text>
+  <rect class="cell-req-type" x="360" y="115" width="80" height="30"/>
+  <text class="white" x="400" y="130">CMD</text>
+  <rect class="cell-req" x="440" y="115" width="70" height="30"/>
+  <text x="475" y="130">id</text>
+  <rect class="cell-req" x="510" y="115" width="110" height="30"/>
+  <text x="565" y="130">command</text>
+  <rect class="cell-req" x="620" y="115" width="120" height="30"/>
+  <text x="680" y="130">parameter</text>
+  <line x1="310" y1="160" x2="788" y2="160" stroke="#2E75B6" stroke-width="2.5" marker-end="url(#head-blue)"/>
+  <text class="mono" x="550" y="180">CMD id=3 command=LED_SET state=on</text>
+
+  <!-- ============ Link ============ -->
+  <rect class="link" x="320" y="198" width="460" height="32" rx="16"/>
+  <text x="550" y="214">UART · ST-LINK VCP ↔ USART1 · 115200 baud · 8N1 · CRLF</text>
+
+  <!-- ============ Firmware → Host ============ -->
+  <text class="dir" x="550" y="250" fill="#385723">Firmware → Host</text>
+  <rect class="cell-rsp-type" x="420" y="262" width="100" height="30"/>
+  <text class="white" x="470" y="277">RESULT</text>
+  <rect class="cell-rsp" x="520" y="262" width="70" height="30"/>
+  <text x="555" y="277">id</text>
+  <rect class="cell-rsp" x="590" y="262" width="90" height="30"/>
+  <text x="635" y="277">status</text>
+  <line x1="790" y1="307" x2="312" y2="307" stroke="#548235" stroke-width="2.5" marker-end="url(#head-green)"/>
+  <text class="mono" x="550" y="327">RESULT id=3 status=OK state=on</text>
+  <text class="note" x="550" y="347">then END id=&lt;id&gt; · on error: status=ERR code=…</text>
+
+  <!-- ============ Hardware under test ============ -->
+  <line x1="930" y1="374" x2="930" y2="426" stroke="#7F7F7F" stroke-width="2.5" marker-start="url(#head-grey)" marker-end="url(#head-grey)"/>
+  <text class="small right" x="918" y="400">drive / read back</text>
+  <rect class="hw" x="800" y="430" width="260" height="90" rx="8"/>
+  <text class="title" x="930" y="460">Hardware under test</text>
+  <text x="930" y="490">LD1 · QSPI flash · LCD · touch</text>
+
+  <text class="note left" x="40" y="530">tests/protocol.md, sections 5.1 and 5.2.1 · protocol 2.0</text>
+</svg>
