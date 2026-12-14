@@ -1,4 +1,4 @@
-# stm32f7508-dk-baremetal
+# Bare-Metal STM32F7508-DK: Register-Level Drivers with Hardware-in-the-Loop Testing
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![MCU: STM32F750 Cortex-M7](https://img.shields.io/badge/MCU-STM32F750%20Cortex--M7-informational) ![C: bare-metal](https://img.shields.io/badge/C-bare--metal-orange) ![HIL: tested on board](https://img.shields.io/badge/HIL-tested%20on%20board-success)
 
@@ -121,13 +121,15 @@ More details: [HIL tests](tests/host/hil/run_tests.md), [UART RX checks](tests/h
 
 ## Demonstrations
 
-### LED test run from the TUI
+### LCD drawing from the TUI commands
 
-In the TUI Tests tab, `cases/test_led.py` is marked and expanded. The 10 tests run on the board (`LED_SET` / `LED_GET` on LD1) and turn PASS in green. Recorded from the real TUI with VHS; script [docs/hil_tui_test_led.tape](docs/hil_tui_test_led.tape) (`vhs docs/hil_tui_test_led.tape`).
+From the TUI Commands tab, in free form, 89 requests (`LCD_INIT`, then `LCD_FILL`, `LCD_TEXT`, `LCD_LINE` and `LCD_CIRCLE`) draw a scene on the LCD: title, sun, clouds, house, tree and grass. Then 4 `LCD_PIXEL` requests read colours back from the framebuffer. A phone camera films the board while the TUI runs. The TUI part is recorded with VHS, script [docs/hil_tui_test_draw.tape](docs/hil_tui_test_draw.tape) (`vhs docs/hil_tui_test_draw.tape`); the board with OBS. Both are synchronised side by side and played 1.25× faster; the GIF opens on the final result.
 
-![LED test run in the TUI Tests tab](docs/hil_tui_test_led.gif)
+![LCD scene drawn from the TUI commands, filmed on the board](docs/hil_tui_test_draw.gif)
 
-### Touch test with the board camera
+Full video: [YouTube Short](https://www.youtube.com/shorts/sAvbU3a9PFo).
+
+### Touch test
 
 The TUI runs `cases/test_touch.py` with the operator option (`HIL_OPERATOR=1`) while a phone camera films the board. The operator touches 5 random target circles shown on the LCD, each reported PASS with the measured distance, then draws on the screen for `test_touch_draw`. Recorded with OBS.
 
@@ -138,6 +140,11 @@ The TUI runs `cases/test_touch.py` with the operator option (`HIL_OPERATOR=1`) w
 - [ ] Bootloader update over DFU
 - [ ] MCP server for the HIL bench (Model Context Protocol: let an AI assistant drive and read the board through the bench commands)
 - [ ] High-speed memory dump over Ethernet (the board has an RJ45 port; today `QSPI_DUMP` is limited by the 115200-baud UART)
+- [ ] Multi-touch: report all FT5336 points (up to 5) in `TOUCH_READ`
+- [ ] External SDRAM (FMC) for a double-buffered framebuffer
+- [ ] DMA2D (Chrom-ART) acceleration for LCD fills and copies
+- [ ] microSD card driver (SDMMC) and file system
+- [ ] Audio output through the WM8994 codec (SAI)
 
 ## License
 
