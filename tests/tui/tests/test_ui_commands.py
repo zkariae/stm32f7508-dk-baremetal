@@ -10,7 +10,8 @@ asyncio.run, so no async pytest plugin is needed. The fake firmware answers
 at once, so its timeouts are only margins: wide enough that a loaded CI host
 which pauses the session thread does not take a ready answer for a timeout.
 
-Checked: the list follows CAPS and the catalogue, each catalogue command is
+Checked: the list follows CAPS and the catalogue, keys and Free form
+changes faster than a form build leave one form, the latest, each catalogue command is
 sent from its form with its default arguments, a typed error sends nothing,
 the free form sends a rejected value, a text field is typed in ASCII and sent
 in hexadecimal with its spaces, from both forms, each color field lists
@@ -25,8 +26,8 @@ or catalogue.
 Not tested here: the real port and board (E16), the CMake targets, and the
 rendering in a real terminal (the VS Code key capture was checked by hand).
 
-Version: 1.6
-Date: 03/12/2026
+Version: 1.7
+Date: 14/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -36,6 +37,7 @@ History:
   1.4  26/11/2026  Add the colour list tests.
   1.5  01/12/2026  Fake firmware at protocol 2.0.
   1.6  03/12/2026  Docstring: the targets are CMake targets.
+  1.7  14/12/2026  Fast keys and Free form changes during a form build leave the latest form.
 """
 
 import asyncio
@@ -229,6 +231,70 @@ def test_list_follows_caps_and_catalogue():
         assert not commands.get_option("LED_SET").disabled
         assert "free" in str(commands.get_option("SELF_TEST").prompt)
         assert "not in this firmware" in str(commands.get_option("LCD_PIXEL").prompt)
+
+    drive(rig, scenario)
+
+
+KEY_GAPS = (0.0, 0.005, 0.01, 0.02, 0.04)  # Seconds between keys: some land while a form is being built
+
+
+FORM_ID_PREFIXES = ("arg-", "pick-", "err-", "free-line")  # Ids the pane gives; a Select has inner ids of its own
+
+
+def form_ids(app: HilApp) -> list:
+    """Ids the pane gave to the widgets of the form, repeats included."""
+    return [widget.id for widget in app.query_one("#form").query("*")
+            if widget.id is not None and widget.id.startswith(FORM_ID_PREFIXES)]
+
+
+def form_titles(app: HilApp) -> list:
+    """Title lines in the form: one per built form, "NAME  summary  (protocol.md x.y)"."""
+    return [str(widget.render()) for widget in app.query_one("#form").query(Static)
+            if "(protocol.md" in str(widget.render())]
+
+
+async def check_last_form(pilot, app: HilApp) -> None:
+    """The application still runs and shows one form, the one of the highlighted command."""
+    await settle(pilot, app)
+    assert app.is_running
+    commands = app.query_one("#commands", OptionList)
+    name = commands.get_option_at_index(commands.highlighted).id
+    titles = form_titles(app)
+    assert len(titles) == 1 and titles[0].startswith(f"{name}  ")
+    ids = form_ids(app)
+    assert len(ids) == len(set(ids))
+
+
+def test_fast_keys_build_the_last_form():
+    """Keys faster than a form build: the form of the last highlighted command, and the app still runs."""
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        commands = app.query_one("#commands", OptionList)
+        # The key actions themselves: pilot.press waits until the app is idle, so a build would end first
+        moves = [commands.action_cursor_down] * 8 + [commands.action_cursor_up] * 3
+        for move in moves:
+            for gap in KEY_GAPS:
+                move()
+                await asyncio.sleep(gap)
+        await check_last_form(pilot, app)
+
+    drive(rig, scenario)
+
+
+def test_free_form_toggled_during_a_build():
+    """Free form ticked and unticked while the form is being built: one form, typed fields at the end."""
+    rig = Rig()
+
+    async def scenario(pilot, app):
+        await select(pilot, app, "LCD_TEXT")
+        free = app.query_one("#free", Checkbox)
+        for gap in KEY_GAPS * 2:
+            free.value = not free.value
+            await asyncio.sleep(gap)
+        free.value = False
+        await check_last_form(pilot, app)
+        assert not app.query("#free-line")
 
     drive(rig, scenario)
 

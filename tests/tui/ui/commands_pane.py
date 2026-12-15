@@ -21,17 +21,17 @@ ERR, then every result field, whatever the command) or show_failure; the
 last result of each command shows again with its form. No command name is
 written here: everything comes from the catalogue, CAPS and the answers.
 
-Version: 1.2
-Date: 26/11/2026
+Version: 1.3
+Date: 14/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  25/11/2026  Text fields: hint, spaces kept, hexadecimal in the free form.
   1.2  26/11/2026  Colour fields: a list of colors.yaml beside a 0x field.
+  1.3  14/12/2026  Form builds run one at a time, never cancelled; fast keys stopped the TUI.
 """
 
 import time
-from functools import partial
 
 from rich.text import Text
 from textual import on
@@ -126,6 +126,8 @@ class CommandsPane(Horizontal):
         self.current = None  # Entry shown in the form
         self.enabled = False
         self.results = {}  # Name: rendered last result of that command
+        self._pending = None  # (entry, free_prefill) of the latest form request not built yet
+        self._building = False  # A form build worker is running
 
     def compose(self) -> ComposeResult:
         commands = OptionList(markup=False, id="commands")
@@ -223,8 +225,25 @@ class CommandsPane(Horizontal):
             self._refresh_form(self.current, prefill)
 
     def _refresh_form(self, entry: Entry | None, free_prefill: dict | None = None) -> None:
-        """Rebuild the form; a newer request cancels an older one not started yet."""
-        self.run_worker(partial(self._show, entry, free_prefill), exclusive=True, group="form")
+        """Ask for a rebuild of the form; one runs at a time and only the latest request is built.
+
+        A build is never cancelled: cancelled in the middle of remove_children or
+        mount_all, it left a half-built form and could stop the application.
+        """
+        self._pending = (entry, free_prefill)
+        if not self._building:
+            self._building = True
+            self.run_worker(self._build_latest, group="form")
+
+    async def _build_latest(self) -> None:
+        """Build the latest requested form until no newer request is waiting."""
+        try:
+            while self._pending is not None:
+                entry, free_prefill = self._pending
+                self._pending = None
+                await self._show(entry, free_prefill)
+        finally:
+            self._building = False
 
     async def _show(self, entry: Entry | None, free_prefill: dict | None = None) -> None:
         form = self.query_one("#form", VerticalScroll)
