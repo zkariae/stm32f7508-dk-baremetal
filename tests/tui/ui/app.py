@@ -84,8 +84,8 @@ has no frame, the screen behind it turns dark blue and No keeps the focus.
 The command palette (ctrl+p) still offers the Textual themes; a dark one
 brings back the Textual palette, since ANSI replaces only the light one.
 
-Version: 1.10
-Date: 03/12/2026
+Version: 1.11
+Date: 15/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -99,6 +99,7 @@ History:
   1.8  23/11/2026  Run options of the pytest runs: Options window, kept from one run to the next.
   1.9  01/12/2026  Purpose window of the UART RX tests; TX/RX only monitor view during T1-T8, F8 toggles it.
   1.10 03/12/2026  The flash advice names the CMake target hil-bench-flash.
+  1.11 15/12/2026  The DATA records of an answer go to the command pane.
 """
 
 import collections
@@ -409,7 +410,8 @@ class HilApp(App):
             self._to_scenario(event)
         elif event.kind == "response":
             response = event.data["response"]
-            self.pane.show_result(event.data["command"], response.status, response.fields, response.code)
+            self.pane.show_result(event.data["command"], response.status, response.fields, response.code,
+                                  response.data)
             self.pending = None
         elif event.state is State.SESSION_LOST and self.pending and event.text.startswith(f"{self.pending}: "):
             self.pane.show_failure(self.pending, event.text.split(": ", 1)[1])
