@@ -17,18 +17,21 @@ wins, the free form shows the hexadecimal.
 The pane does not know the session: it posts CommandsPane.Send and the
 application asks for confirmation when effect is set, then sends. The
 application hands the answer back with show_result (status, the code of an
-ERR, then every result field, whatever the command) or show_failure; the
-last result of each command shows again with its form. No command name is
+ERR, then every result field, whatever the command, and the DATA records)
+or show_failure; the last result of each command shows again with its form.
+A data field of hex bytes and each DATA record also show as text, a dot for
+a byte that is not printable ASCII. No command name is
 written here: everything comes from the catalogue, CAPS and the answers.
 
-Version: 1.3
-Date: 14/12/2026
+Version: 1.4
+Date: 15/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
   1.1  25/11/2026  Text fields: hint, spaces kept, hexadecimal in the free form.
   1.2  26/11/2026  Colour fields: a list of colors.yaml beside a 0x field.
   1.3  14/12/2026  Form builds run one at a time, never cancelled; fast keys stopped the TUI.
+  1.4  15/12/2026  Hex data fields and DATA records shown as text in the result.
 """
 
 import time
@@ -44,6 +47,7 @@ from textual.widgets.option_list import Option
 from core.catalog import ArgumentError, Catalog, Entry, EntryStatus, default_text, wire_text
 
 MARK_EFFECT = "!"
+RECORDS_SHOWN = 8  # DATA records shown in the result; a 4096 byte QSPI_DUMP has 128
 
 
 def hint(arg) -> str:
@@ -67,6 +71,17 @@ def hint(arg) -> str:
     else:
         text = arg.type
     return text if arg.required else f"{text} (optional)"
+
+
+def hex_text(value: str) -> str | None:
+    """Text of a hex data value, a dot for each byte outside 0x20-0x7E; None if it is not hex bytes."""
+    if not value or len(value) % 2:
+        return None
+    try:
+        data = bytes.fromhex(value)
+    except ValueError:
+        return None
+    return "".join(chr(byte) if 0x20 <= byte <= 0x7E else "." for byte in data)
 
 
 def parse_free(text: str) -> dict:
@@ -105,7 +120,7 @@ class CommandsPane(Horizontal):
     CommandsPane .field Input, CommandsPane .field Select { width: 1fr; }
     CommandsPane .error { color: $error; height: auto; }
     CommandsPane .note { color: $warning; }
-    CommandsPane #result { height: auto; max-height: 8; border-top: solid $primary; }
+    CommandsPane #result { height: auto; max-height: 14; border-top: solid $primary; }
     CommandsPane #actions { height: auto; }
     """
 
@@ -181,13 +196,27 @@ class CommandsPane(Horizontal):
         self.enabled = enabled
         self._update_send()
 
-    def show_result(self, name: str, status: str, fields: dict, code: str | None = None) -> None:
-        """Answer of a request: status, the code of an ERR, then every result field."""
+    def show_result(self, name: str, status: str, fields: dict, code: str | None = None,
+                    records: tuple = ()) -> None:
+        """Answer of a request: status, the code of an ERR, every result field, then the DATA records.
+
+        A data field of hex bytes gets a text row below it; each DATA record shows
+        as its address and its text, at most RECORDS_SHOWN of them.
+        """
         text = self._result_head(name)
         rows = [("status", status, "bold green" if status == "OK" else "bold red")]
         if code is not None:
             rows.append(("code", code, "bold red"))
-        rows += [(key, str(value), "") for key, value in fields.items()]
+        for key, value in fields.items():
+            rows.append((key, str(value), ""))
+            if key == "data" and hex_text(str(value)) is not None:
+                rows.append(("text", f'"{hex_text(str(value))}"', "cyan"))
+        for record in records[:RECORDS_SHOWN]:
+            data = str(record.get("data", ""))
+            shown = hex_text(data)
+            rows.append((str(record.get("addr", "")), data if shown is None else shown, "cyan"))
+        if len(records) > RECORDS_SHOWN:
+            rows.append(("…", f"{len(records) - RECORDS_SHOWN} more DATA lines", "dim"))
         width = max(len(key) for key, _, _ in rows) + 2
         for key, value, style in rows:
             text.append(f"\n{key:<{width}}", style="dim")
