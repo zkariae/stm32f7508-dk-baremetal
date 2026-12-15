@@ -17,7 +17,8 @@ the free form sends a rejected value, a text field is typed in ASCII and sent
 in hexadecimal with its spaces, from both forms, each color field lists
 the colours of colors.yaml with its default picked, a picked or typed name
 is sent as its value, a typed 0x value wins, the blank line sends no
-colour, the confirmation of a
+colour, a read hex data field and each DATA record of a dump are shown as
+text (eight records at most), the confirmation of a
 command with an effect, Send only in a session, a timeout and an unexpected reset lose the
 session and Recover brings it back, a busy port names its holder, the keys
 work from a field, Quit frees the port, and hil_tui.py stops on a bad bench
@@ -26,8 +27,8 @@ or catalogue.
 Not tested here: the real port and board (E16), the CMake targets, and the
 rendering in a real terminal (the VS Code key capture was checked by hand).
 
-Version: 1.7
-Date: 14/12/2026
+Version: 1.8
+Date: 15/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -38,10 +39,12 @@ History:
   1.5  01/12/2026  Fake firmware at protocol 2.0.
   1.6  03/12/2026  Docstring: the targets are CMake targets.
   1.7  14/12/2026  Fast keys and Free form changes during a form build leave the latest form.
+  1.8  15/12/2026  Hex data and DATA records shown as text; fake flash for QSPI_READ and QSPI_DUMP.
 """
 
 import asyncio
 import copy
+import zlib
 
 import pytest
 import yaml
@@ -55,6 +58,7 @@ from adapters.serial_adapter import PortBusy, SerialAdapter  # noqa: E402
 from core.catalog import DEFAULT_COLORS, default_text, load  # noqa: E402
 from core.session import Session, State, load_bench  # noqa: E402
 from ui.app import ConfirmScreen, HilApp  # noqa: E402
+from ui.commands_pane import RECORDS_SHOWN, hex_text  # noqa: E402
 from ui.monitor import Monitor  # noqa: E402
 from unit.hil_fake import FakePort  # noqa: E402
 
@@ -109,22 +113,41 @@ class Rig:
         self.caps = caps
         self.silent = False  # The firmware stops answering
         self.holder = None  # Program that holds the port, or None
+        self.flash = {}  # Address: byte of the fake QSPI flash; 0xFF elsewhere, as erased
         self.port = Port(self.respond)
+
+    def store(self, addr: int, data: bytes) -> None:
+        for offset, byte in enumerate(data):
+            self.flash[addr + offset] = byte
+
+    def read(self, addr: int, length: int) -> bytes:
+        return bytes(self.flash.get(addr + offset, 0xFF) for offset in range(length))
 
     def respond(self, line: str) -> bytes:
         if self.silent:
             return b""
         tokens = dict(token.split("=", 1) for token in line.split()[1:])
         request_id, command = tokens.pop("id"), tokens.pop("command")
+        records = ""
         if command == "HELLO":
             body = "status=OK name=hil-bench proto=2.0 fw=2.0.0 build=abc1234"
         elif command == "CAPS":
             body = self.caps_page(request_id, int(tokens.get("start", "0")))
         elif "bad" in tokens.values():
             body = "status=ERR code=INVALID_ARGUMENT"
-        else:
+        else:  # The arguments echoed, then the read data of QSPI_READ and QSPI_DUMP from the fake flash
             body = " ".join(["status=OK"] + [f"{key}={value}" for key, value in tokens.items()])
-        return f"RESULT id={request_id} {body}\r\nEND id={request_id}\r\n".encode()
+            if command in ("QSPI_READ", "QSPI_DUMP"):
+                addr, length = int(tokens["addr"], 16), int(tokens["len"])
+                data = self.read(addr, length)
+                if command == "QSPI_READ":
+                    body += f" data={data.hex().upper()}"
+                else:  # DATA lines of 32 bytes before the RESULT (tests/protocol.md section 6.27)
+                    records = "".join(f"DATA id={request_id} addr=0x{addr + start:08X} "
+                                      f"data={data[start:start + 32].hex().upper()}\r\n"
+                                      for start in range(0, length, 32))
+                    body += f" crc32=0x{zlib.crc32(data):08X}"
+        return f"{records}RESULT id={request_id} {body}\r\nEND id={request_id}\r\n".encode()
 
     def caps_page(self, request_id: str, start: int) -> str:
         """Whole names while the line, next included, stays within LINE_MAX_LEN (commands.c Caps)."""
@@ -349,6 +372,76 @@ def test_free_form_sends_a_rejected_value():
         assert rig.requests()[-1] == "command=LED_SET state=bad"
         result = text(app, "#result")
         assert "ERR" in result and "INVALID_ARGUMENT" in result
+
+    drive(rig, scenario)
+
+
+# Read data shown as text
+
+MESSAGE = (b"Hello everyone, as you see here I wrote this text in the test area of the QSPI flash of the "
+           b"STM32F7508-DK board, 32 bytes per request from the HIL bench TUI, then read it back.")
+TEST_AREA = 0x00FF0000
+
+
+@pytest.mark.parametrize("value, shown", [
+    ("48656C6C6F", "Hello"),
+    ("48656c6c6f", "Hello"),
+    ("FF0A41207E", "..A ~"),
+    ("", None),
+    ("486", None),
+    ("ZZ", None),
+], ids=["upper", "lower", "not_printable", "empty", "odd_digits", "not_hex"])
+def test_hex_text(value, shown):
+    assert hex_text(value) == shown
+
+
+async def read_with(pilot, app: HilApp, name: str, length: int) -> str:
+    """Send a read of the test area from the typed form; the result text."""
+    await select(pilot, app, name)
+    app.query_one("#arg-addr", Input).value = f"0x{TEST_AREA:08X}"
+    app.query_one("#arg-len", Input).value = str(length)
+    await send(pilot)
+    return text(app, "#result")
+
+
+def test_read_shows_its_text():
+    """QSPI_READ: a text row below the data field, a dot for each erased byte."""
+    rig = Rig()
+    rig.store(TEST_AREA, b"Hello")
+
+    async def scenario(pilot, app):
+        result = await read_with(pilot, app, "QSPI_READ", 8)
+        assert "48656C6C6FFFFFFF" in result
+        assert '"Hello..."' in result
+
+    drive(rig, scenario)
+
+
+def test_dump_shows_the_text_of_each_data_line():
+    """QSPI_DUMP of the 176 byte message: 6 DATA lines, each with its address and text."""
+    rig = Rig()
+    rig.store(TEST_AREA, MESSAGE)
+
+    async def scenario(pilot, app):
+        result = await read_with(pilot, app, "QSPI_DUMP", len(MESSAGE))
+        assert f"0x{zlib.crc32(MESSAGE):08X}" in result
+        for start in range(0, len(MESSAGE), 32):
+            assert f"0x{TEST_AREA + start:08X}  {MESSAGE[start:start + 32].decode()}" in result
+        assert "more DATA lines" not in result
+
+    drive(rig, scenario)
+
+
+def test_dump_shows_at_most_some_data_lines():
+    """QSPI_DUMP of 4096 bytes: 128 DATA lines, the first ones shown, then how many more."""
+    rig = Rig()
+    rig.bench["timeouts"]["response"] = 5.0  # Margin: pytest logs each of the 130 lines read
+
+    async def scenario(pilot, app):
+        result = await read_with(pilot, app, "QSPI_DUMP", 4096)
+        assert f"0x{TEST_AREA + 32 * (RECORDS_SHOWN - 1):08X}" in result
+        assert f"0x{TEST_AREA + 32 * RECORDS_SHOWN:08X}" not in result
+        assert f"{128 - RECORDS_SHOWN} more DATA lines" in result
 
     drive(rig, scenario)
 
