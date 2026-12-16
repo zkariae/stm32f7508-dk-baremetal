@@ -5,7 +5,7 @@
 # \brief      VHS script that sends QSPI commands from the command pane of the HIL TUI.
 #
 # \author     Z. BEN-AKKA
-# \version    1.0
+# \version    1.1
 # \date       15/12/2026
 #
 # \details
@@ -24,11 +24,15 @@
 #   Wait on the form title before Tab. QSPI_ERASE and QSPI_WRITE are
 #   destructive: the Yes or No box opens on No, Tab then Enter answers Yes.
 #   The message is 176 bytes, crc32 0x8F84E12E (zlib).
+#   VHS has no captions: the step titles are added afterwards by ffmpeg
+#   from docs/hil_tui_test_qspi.ass, in a band below the TUI; its header
+#   gives the command and how its times are measured.
 #
 # \section hil_tui_test_qspi_tape_version_history Version history
-# | Version | Date       | Author      | Description      |
-# |:-------:|:----------:|:------------|:-----------------|
-# | 1.0     | 15/12/2026 | Z. BEN-AKKA | Initial version. |
+# | Version | Date       | Author      | Description                                 |
+# |:-------:|:----------:|:------------|:--------------------------------------------|
+# | 1.0     | 15/12/2026 | Z. BEN-AKKA | Initial version.                            |
+# | 1.1     | 15/12/2026 | Z. BEN-AKKA | Point to the step captions added by ffmpeg. |
 # ****************************
 # */
 
