@@ -1,0 +1,55 @@
+[Script Info]
+; SPDX-License-Identifier: MIT
+; /*!
+; ****************************
+; \file       docs/hil_tui_test_qspi.ass
+; \brief      Step captions of the QSPI demo GIF recorded by hil_tui_test_qspi.tape.
+;
+; \author     Z. BEN-AKKA
+; \version    1.0
+; \date       15/12/2026
+;
+; \details
+;   One caption per step of docs/hil_tui_test_qspi.tape, shown in a 40 px
+;   band added below the TUI, so no part of the screen is hidden. Each
+;   caption starts about 1 s before its command is picked in the list: the
+;   times come from the changes of the form title in the recorded GIF, and
+;   must be measured again after a new recording. From the repository root,
+;   after vhs, two passes (split in one pass keeps every frame in memory and
+;   ran out of it), each command on one line:
+;     ffmpeg -i docs/hil_tui_test_qspi.gif -vf "pad=1300:760:0:0:black,
+;       ass=docs/hil_tui_test_qspi.ass,palettegen=stats_mode=diff"
+;       work/qspi_palette.png
+;     ffmpeg -i docs/hil_tui_test_qspi.gif -i work/qspi_palette.png -lavfi
+;       "[0:v]pad=1300:760:0:0:black,ass=docs/hil_tui_test_qspi.ass[v];
+;       [v][1:v]paletteuse=dither=none" work/hil_tui_test_qspi.gif
+;   then copy work/hil_tui_test_qspi.gif over the docs GIF.
+;   [Script Info] stays the first line: libass reads it as the file type.
+;
+; \section hil_tui_test_qspi_ass_version_history Version history
+; | Version | Date       | Author      | Description      |
+; |:-------:|:----------:|:------------|:-----------------|
+; | 1.0     | 15/12/2026 | Z. BEN-AKKA | Initial version. |
+; ****************************
+; */
+ScriptType: v4.00+
+PlayResX: 1300
+PlayResY: 760
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Step,DejaVu Sans,22,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,2,10,10,9,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:08.60,Step,,0,0,0,,1. QSPI_ID: read the JEDEC ID of the N25Q128A flash
+Dialogue: 0,0:00:08.60,0:00:14.70,Step,,0,0,0,,2. QSPI_READ outside the test area: 32 bytes at 0x00FEFFE0
+Dialogue: 0,0:00:14.70,0:00:22.20,Step,,0,0,0,,3. QSPI_ERASE outside the test area: refused (INVALID_ARGUMENT)
+Dialogue: 0,0:00:22.20,0:00:29.90,Step,,0,0,0,,4. QSPI_WRITE outside the test area: refused (INVALID_ARGUMENT)
+Dialogue: 0,0:00:29.90,0:00:36.20,Step,,0,0,0,,5. QSPI_READ again: the flash outside the test area is unchanged
+Dialogue: 0,0:00:36.20,0:00:42.70,Step,,0,0,0,,6. QSPI_ERASE of the 4 KB block 0x00FF0000 of the test area
+Dialogue: 0,0:00:42.70,0:00:49.20,Step,,0,0,0,,7. QSPI_DUMP of 176 bytes: erased, a dot for each 0xFF byte
+Dialogue: 0,0:00:49.20,0:01:11.40,Step,,0,0,0,,8-13. QSPI_WRITE of a 176-byte message, 32 bytes per request, in hex
+Dialogue: 0,0:01:11.40,0:01:30.00,Step,,0,0,0,,14. QSPI_DUMP: the message read back as text, crc32 checked
