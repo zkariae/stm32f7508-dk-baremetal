@@ -5,8 +5,8 @@
 \brief      HIL bench TUI: frozen criteria, architecture and phase E plan.
 
 \author     Z. BEN-AKKA
-\version    1.8
-\date       04/12/2026
+\version    1.9
+\date       15/12/2026
 
 \details
   Reference document of the terminal interface that drives the HIL bench
@@ -27,6 +27,7 @@
 | 1.6     | 02/12/2026 | Z. BEN-AKKA | Add the purposes of T1–T8 and the two views of the monitor. |
 | 1.7     | 03/12/2026 | Z. BEN-AKKA | cmake output and RUN cmake events. |
 | 1.8     | 04/12/2026 | Z. BEN-AKKA | The TUI is in tests/tui; its catalogue, run options and purposes in tests/tui/config. |
+| 1.9     | 15/12/2026 | Z. BEN-AKKA | DATA records and hex data fields shown as text in the result pane. |
 ****************************
 -->
 
@@ -169,9 +170,13 @@ value. In a scenario, `args` may hold a name too, while `expect` is compared
 with the text of the response and stays `0x` and 4 digits.
 
 A response may carry `DATA` records before its `RESULT` (protocol 2.0, for
-example `QSPI_DUMP`). The result pane shows the `RESULT` fields only, such as
-`len` and `crc32`; the `DATA` lines are read in the UART monitor. To keep the
-bytes in a file, use `tests/host/qspi_dump/qspi_dump.py`.
+example `QSPI_DUMP`). The result pane shows the `RESULT` fields, then one line
+per `DATA` record: its address and the text of its bytes. At most 8 records are
+shown, then "N more DATA lines"; a 4096-byte dump has 128 of them, all readable
+in the UART monitor. A `data` field of hex bytes (for example from `QSPI_READ`)
+gets a `text` line below it. In that text, a byte outside 0x20-0x7E shows as a
+dot, so an erased byte (`FF`) is `.`. To keep the bytes in a file, use
+`tests/host/qspi_dump/qspi_dump.py`.
 
 ### 4.3 Runs
 
