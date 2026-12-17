@@ -51,8 +51,10 @@ report of a run killed with the TUI is rebuilt on the command line.
 A progress box (ui/progress_box.py) follows the Export and a lost
 connection; one box at a time, a new event updates it in place.
   - Export: the gauge moves at each real step of the report (built 25%,
-    Markdown 50%, HTML 75%, both files written 100%); "Export done" closes
-    by itself after 2.5 s, "Export failed: <error>" stays until Escape.
+    Markdown 50%, HTML 75%, both files written 100%); "Export done: <path>"
+    closes by itself after 2.5 s, "Export failed: <error>" stays until Escape.
+    The path of report.md is relative to the repository, also in the message
+    bar; the bar keeps one line and ends a text too long with an ellipsis.
   - Connection: a lost session (SESSION_LOST) or a lost port shows a moving
     gauge with the keys to come back, "Connection back" closes it 2 s after
     CONNECTED. A Disconnect of the user, a busy port and the port released
@@ -84,8 +86,8 @@ has no frame, the screen behind it turns dark blue and No keeps the focus.
 The command palette (ctrl+p) still offers the Textual themes; a dark one
 brings back the Textual palette, since ANSI replaces only the light one.
 
-Version: 1.11
-Date: 15/12/2026
+Version: 1.12
+Date: 17/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -100,6 +102,7 @@ History:
   1.9  01/12/2026  Purpose window of the UART RX tests; TX/RX only monitor view during T1-T8, F8 toggles it.
   1.10 03/12/2026  The flash advice names the CMake target hil-bench-flash.
   1.11 15/12/2026  The DATA records of an answer go to the command pane.
+  1.12 17/12/2026  Export: the report path, relative to the repository, in the message bar and the Export box.
 """
 
 import collections
@@ -121,6 +124,7 @@ from adapters.board import parse_banner  # tests/host/hil is on the path once co
 from adapters.outcomes import HilOutcome
 from core import purposes, report, run_options
 from core.catalog import Catalog
+from core.paths import REPO
 from core.runner import RESULTS, Run
 from core.scenario import ScenarioError, load as load_scenario
 from core.session import Session, State
@@ -159,6 +163,14 @@ BOX_KEYS = (  # Application keys still active under the progress box
     Binding("f5,ctrl+n", "app.connect", "Connect", key_display="F5/^N"),
     Binding("f6,ctrl+b", "app.disconnect", "Disconnect", key_display="F6/^B"),
 )
+
+
+def shown_path(path: Path) -> str:
+    """The path relative to the repository, short enough for the message bar; absolute when outside it."""
+    try:
+        return str(Path(path).resolve().relative_to(REPO))
+    except ValueError:
+        return str(path)
 
 
 class ConfirmScreen(ModalScreen[bool]):
@@ -262,7 +274,9 @@ class HilApp(App):
     #status { height: 1; }
     #bar { height: auto; }
     #bar Button { margin-right: 1; }
-    #message { width: 1fr; padding: 0 1; content-align: left middle; height: 1; }
+    /* One line: a long word (a path) would wrap out of sight; an ellipsis ends it instead */
+    #message { width: 1fr; padding: 0 1; content-align: left middle; height: 1;
+               text-wrap: nowrap; text-overflow: ellipsis; }
     #tabs { height: 1fr; }
     #tabs TabPane { padding: 0; }
     CommandsPane, TestsPane { height: 1fr; }
@@ -820,9 +834,10 @@ class HilApp(App):
             if not self.connection_lost:  # A lost connection keeps its box
                 self._show_box("Export", f"Export failed: {error}", self.export_progress)
         else:
-            self._say(f"Report written: {markdown.parent}/report.md and report.html", "green")
+            shown = shown_path(markdown)
+            self._say(f"Report written: {shown} (+ report.html)", "green")
             if not self.connection_lost:
-                self._show_box("Export", "Export done", 100, EXPORT_DONE_CLOSE)
+                self._show_box("Export", f"Export done: {shown}", 100, EXPORT_DONE_CLOSE)
 
     def action_toggle_monitor(self) -> None:
         """Show or hide the monitor; lines keep arriving while it is hidden."""
