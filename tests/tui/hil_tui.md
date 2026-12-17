@@ -5,8 +5,8 @@
 \brief      Commands and keys of the HIL bench TUI, and its pytest event stream.
 
 \author     Z. BEN-AKKA
-\version    1.11
-\date       04/12/2026
+\version    1.12
+\date       17/12/2026
 
 \section tui_hil_tui_md_version_history Version history
 | Version | Date       | Author      | Description      |
@@ -23,6 +23,7 @@
 | 1.9     | 02/12/2026 | Z. BEN-AKKA | Add the Purpose window and the TX/RX only view of the monitor. |
 | 1.10    | 03/12/2026 | Z. BEN-AKKA | RUN cmake records in the event stream. |
 | 1.11    | 04/12/2026 | Z. BEN-AKKA | The TUI is in tests/tui; its catalogue, run options and purposes in tests/tui/config. |
+| 1.12    | 17/12/2026 | Z. BEN-AKKA | The Export box names the report; Quit offers to save an unsaved report. |
 ****************************
 -->
 
@@ -60,14 +61,14 @@ catalogue is invalid. Install Textual with
 | F8 or ctrl+s | Switches the monitor between all lines and TX/RX only |
 | F3 or ctrl+o | Switches between the Commands and Tests tabs |
 | F4 or ctrl+y | Export: writes the report of the last run |
-| ctrl+q or ctrl+l | Quit and free the port; during a run, asks first |
+| ctrl+q or ctrl+l | Quit and free the port; asks first during a run, or to save an unsaved report (see Report) |
 | ctrl+p | Command palette of Textual: change the theme, show the keys |
 | Enter in a field | Sends the command, as the Send button does |
 | Space in the test tree | Marks or unmarks a test, a file or a family |
 | Enter in the test tree | Opens or closes a node |
 | p in the test tree | Purpose of the T1–T8 test or family under the cursor |
 | Escape or Enter in the Purpose window | Closes it |
-| Escape in a confirmation | Answers No |
+| Escape in a confirmation | Answers No; in the save question on Quit, stays in the TUI |
 | Escape in the Options window | Cancels; Enter in a field is OK |
 | Escape or Enter in a progress box | Closes a box that does not close by itself |
 
@@ -78,7 +79,8 @@ The VS Code terminal keeps F5, F6 and ctrl+q: use the ctrl keys there.
 The TUI opens in the style of dialog(1): a light grey background, titles
 and gauges in blue. The named colours of the panes go through the ANSI
 palette of the theme, so they stay readable on the grey. A confirmation is
-a box without a frame on a darkened screen; No keeps the focus.
+a box without a frame on a darkened screen; No keeps the focus, Yes in the
+save question on Quit.
 
 ctrl+p, then Theme, offers the Textual themes. A dark theme brings back
 the Textual palette; the dialog theme comes back at the next launch.
@@ -90,7 +92,7 @@ connection.
 
 | Event | Box |
 |:--|:--|
-| Export | "Export": the gauge goes to 25, 50, 75 and 100% as the report is built, then written. "Export done" closes after 2.5 s; `Export failed: <error>` stays until Escape |
+| Export | "Export": the gauge goes to 25, 50, 75 and 100% as the report is built, then written. `Export done: <path>/report.md` closes after 2.5 s, the path relative to the repository; `Export failed: <error>` stays until Escape |
 | Session lost or port lost | "Connection": a block moves to and fro. F7/ctrl+r (Recover), F5/ctrl+n (Connect) and F6/ctrl+b (Disconnect) still work under the box; Disconnect also closes it |
 | Connected again | "Connection back" at 100%, closes after 2 s |
 
@@ -203,9 +205,11 @@ switch loses nothing. T3 in TX/RX only:
 Export is grey until a run ends. It is then active whatever the verdict,
 `INTERRUPTED` after a Stop included, and grey again during the next run. It
 writes `report.md` and `report.html` in the folder of the last run; the
-progress box shows the steps and the message line gives their path. The report holds the verdict, the totals, one
-line per test with its outcome (`tests/protocol.md` section 7.3), the banner,
-the Git commit, the run options, the timeouts that differ from section 8.1 and, for each
+progress box shows the steps and the message line gives their path. The
+message line keeps one line: a text too long for it ends with an ellipsis
+(…). The report holds the verdict, the totals, one line per test with its
+outcome (`tests/protocol.md` section 7.3), the banner, the Git commit, the
+run options, the timeouts that differ from section 8.1 and, for each
 failure, the last request and the records received for it.
 
 After a run killed with the TUI, rebuild the report from `events.jsonl`:
@@ -217,6 +221,22 @@ python3 tests/tui/core/report.py work/hil-results/<date-time>-<suite>
 The report is then `INTERRUPTED` and counts only the tests that ran. Open the
 page from WSL with
 `explorer.exe "$(wslpath -w work/hil-results/<date-time>-<suite>/report.html)"`.
+
+### Save on Quit
+
+Quit (ctrl+q or ctrl+l) after a run whose report was not exported asks
+"Do you want to save the test report of this session?", Yes focused.
+
+| Answer | Effect |
+|:--|:--|
+| Yes | Writes `report.md` and `report.html` as Export does, then quits; the terminal shows `Report written: work/hil-results/<date-time>-<suite>/report.md (+ report.html)` |
+| No | Quits without the report; the run folder keeps its raw results |
+| Escape | Closes the question and stays in the TUI; the next Quit asks again |
+
+No question without a finished run, once the report of the last run is
+exported, or after a run stopped by Quit. A failed export keeps the TUI open
+with the error on the message line. A Quit during an export quits once the
+report is written.
 
 ## Event stream (plugins/hil_events.py)
 
