@@ -139,6 +139,12 @@ The TUI runs `cases/test_touch.py` with the operator option (`HIL_OPERATOR=1`) w
 
 ![Touch test run from the TUI, filmed with a phone camera](docs/hil_tui_test_touch.gif)
 
+### UART RX tests T1–T8
+
+The UART receive driver is checked by eight tests, T1 to T8: nominal and burst reception, framing error, wrong baud rate, hardware overrun, buffer overflow, no interrupt storm, and flush. In the TUI, the family "UART RX T1-T8" is marked in the Tests tab and its Purpose window lists, for each test, what it checks and the expected result. The run flashes the `uart_diag` echo image, plays T1 to T8 (8/8 PASS), then flashes `hil-bench` back. Recorded with VHS from `docs/hil_tui_test_uart.tape`.
+
+![UART RX tests T1–T8 run from the TUI, with their Purpose window](docs/hil_tui_test_uart.gif)
+
 ## Roadmap
 
 - [ ] Bootloader update over DFU
