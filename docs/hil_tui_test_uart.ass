@@ -1,0 +1,55 @@
+[Script Info]
+; SPDX-License-Identifier: MIT
+; /*!
+; ****************************
+; \file       docs/hil_tui_test_uart.ass
+; \brief      Step captions of the UART RX tests T1-T8 demo GIF (VHS).
+;
+; \author     Z. BEN-AKKA
+; \version    1.0
+; \date       17/12/2026
+;
+; \details
+;   One caption per step of docs/hil_tui_test_uart.gif, recorded by
+;   docs/hil_tui_test_uart.tape, shown in a 40 px band added below the
+;   1300x720 picture, so the TUI is not hidden. Each caption starts on the
+;   first frame of its step, read on the GIF: the Tests tab, the Purpose
+;   window opened and closed, the Flash hil-bench box, then the flash.
+;   Measure them again on a new recording. From the repository root, two
+;   passes (split in one pass keeps every frame in memory), each command on
+;   one line:
+;     ffmpeg -i docs/hil_tui_test_uart.gif -vf "pad=1300:760:0:0:black,
+;       ass=docs/hil_tui_test_uart.ass,palettegen=stats_mode=diff"
+;       work/uart_palette.png
+;     ffmpeg -i docs/hil_tui_test_uart.gif -i work/uart_palette.png -lavfi
+;       "[0:v]pad=1300:760:0:0:black,ass=docs/hil_tui_test_uart.ass[v];
+;       [v][1:v]paletteuse=dither=none" work/hil_tui_test_uart.gif
+;   then copy work/hil_tui_test_uart.gif over the docs GIF. Run them on
+;   the GIF without captions (git history or a new VHS recording): run on
+;   a captioned GIF, they add a second band.
+;   [Script Info] stays the first line: libass reads it as the file type.
+;
+; \section hil_tui_test_uart_ass_version_history Version history
+; | Version | Date       | Author      | Description      |
+; |:-------:|:----------:|:------------|:-----------------|
+; | 1.0     | 17/12/2026 | Z. BEN-AKKA | Initial version. |
+; ****************************
+; */
+ScriptType: v4.00+
+PlayResX: 1300
+PlayResY: 760
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Step,DejaVu Sans,22,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,2,10,10,9,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.84,Step,,0,0,0,,1. TUI connected to hil-bench on the board (HELLO, CAPS)
+Dialogue: 0,0:00:03.84,0:00:12.20,Step,,0,0,0,,2. Tests tab: family UART RX T1-T8 marked, its 8 tests selected
+Dialogue: 0,0:00:12.20,0:00:20.00,Step,,0,0,0,,3. Purpose window: what each test T1 to T8 checks and expects
+Dialogue: 0,0:00:20.00,0:00:29.96,Step,,0,0,0,,4. Run: uart_diag echo image flashed, T1 to T8 played, 8/8 PASS
+Dialogue: 0,0:00:29.96,0:00:34.88,Step,,0,0,0,,5. uart_diag left on the board: flash hil-bench back (Yes)
+Dialogue: 0,0:00:34.88,0:00:41.00,Step,,0,0,0,,6. hil-bench flashed again, session connected
