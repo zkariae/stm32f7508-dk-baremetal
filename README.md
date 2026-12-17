@@ -135,7 +135,7 @@ The N25Q128A QSPI flash is driven from the TUI Commands tab, in free form. The g
 
 ### LCD drawing from the TUI commands
 
-From the TUI Commands tab, in free form, 89 requests (`LCD_INIT`, then `LCD_FILL`, `LCD_TEXT`, `LCD_LINE` and `LCD_CIRCLE`) draw a scene on the LCD: title, sun, clouds, house, tree and grass. Then 4 `LCD_PIXEL` requests read colours back from the framebuffer. A phone camera films the board while the TUI runs. The TUI part is recorded with VHS, script [docs/hil_tui_test_draw.tape](docs/hil_tui_test_draw.tape) (`vhs docs/hil_tui_test_draw.tape`); the board with OBS. Both are synchronised side by side and played 1.25× faster; the GIF opens on the final result.
+The LCD is driven from the TUI Commands tab, in free form. The goal of this demo is to draw a scene on the LCD (title, sun, clouds, house, tree and grass) with 89 requests (`LCD_INIT`, then `LCD_FILL`, `LCD_TEXT`, `LCD_LINE` and `LCD_CIRCLE`), then read pixels back from the framebuffer with 4 `LCD_PIXEL` requests. The TUI part is recorded with VHS from [docs/hil_tui_test_draw.tape](docs/hil_tui_test_draw.tape), the board with a phone camera and OBS; both are synchronised side by side, played 1.25× faster, and the GIF opens on the final result.
 
 ![LCD scene drawn from the TUI commands, filmed on the board](docs/hil_tui_test_draw.gif)
 
