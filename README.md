@@ -129,7 +129,7 @@ The UART receive driver is checked by eight tests, T1 to T8: nominal and burst r
 
 ### QSPI flash from the TUI commands
 
-From the TUI Commands tab, in free form, the `QSPI_*` requests show the test area guard of the N25Q128A flash: `QSPI_ERASE` and `QSPI_WRITE` outside the test area (0x00FF0000–0x00FFFFFF) are refused with `INVALID_ARGUMENT` and the data read there stay unchanged. A 176-byte message is then written in six 32-byte `QSPI_WRITE` requests, in hexadecimal, and one `QSPI_DUMP` reads it back: the result pane shows each DATA line as text, with the crc32 of the bytes. Recorded with VHS, script [docs/hil_tui_test_qspi.tape](docs/hil_tui_test_qspi.tape) (`vhs docs/hil_tui_test_qspi.tape`); the step captions are added with ffmpeg from [docs/hil_tui_test_qspi.ass](docs/hil_tui_test_qspi.ass).
+The N25Q128A QSPI flash is driven from the TUI Commands tab, in free form. The goal of this demo is to read the flash ID, then erase, write and read back data inside the allocated test area (0x00FF0000–0x00FFFFFF); `QSPI_ERASE` and `QSPI_WRITE` outside this area are refused with `INVALID_ARGUMENT`. Recorded with VHS from [docs/hil_tui_test_qspi.tape](docs/hil_tui_test_qspi.tape), step captions from [docs/hil_tui_test_qspi.ass](docs/hil_tui_test_qspi.ass).
 
 ![QSPI commands sent from the TUI, the data read back shown as text](docs/hil_tui_test_qspi.gif)
 
