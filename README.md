@@ -121,6 +121,12 @@ More details: [HIL tests](tests/host/hil/run_tests.md), [UART RX checks](tests/h
 
 ## Demonstrations
 
+### UART tests T1–T8
+
+The UART receive driver is checked by eight tests, T1 to T8: nominal and burst reception, framing error, wrong baud rate, hardware overrun, buffer overflow, no interrupt storm, and flush. The goal of these eight tests is to ensure that the serial link between the PC and the STM32, which carries the HIL protocol, works correctly and meets its specification. Recorded with VHS from [docs/hil_tui_test_uart.tape](docs/hil_tui_test_uart.tape), step captions from [docs/hil_tui_test_uart.ass](docs/hil_tui_test_uart.ass).
+
+![UART tests T1–T8 run from the TUI, with their Purpose window](docs/hil_tui_test_uart.gif)
+
 ### QSPI flash from the TUI commands
 
 From the TUI Commands tab, in free form, the `QSPI_*` requests show the test area guard of the N25Q128A flash: `QSPI_ERASE` and `QSPI_WRITE` outside the test area (0x00FF0000–0x00FFFFFF) are refused with `INVALID_ARGUMENT` and the data read there stay unchanged. A 176-byte message is then written in six 32-byte `QSPI_WRITE` requests, in hexadecimal, and one `QSPI_DUMP` reads it back: the result pane shows each DATA line as text, with the crc32 of the bytes. Recorded with VHS, script [docs/hil_tui_test_qspi.tape](docs/hil_tui_test_qspi.tape) (`vhs docs/hil_tui_test_qspi.tape`); the step captions are added with ffmpeg from [docs/hil_tui_test_qspi.ass](docs/hil_tui_test_qspi.ass).
@@ -138,12 +144,6 @@ From the TUI Commands tab, in free form, 89 requests (`LCD_INIT`, then `LCD_FILL
 The TUI runs `cases/test_touch.py` with the operator option (`HIL_OPERATOR=1`) while a phone camera films the board. The operator touches 5 random target circles shown on the LCD, each reported PASS with the measured distance, then draws on the screen for `test_touch_draw`. Recorded with OBS.
 
 ![Touch test run from the TUI, filmed with a phone camera](docs/hil_tui_test_touch.gif)
-
-### UART RX tests T1–T8
-
-The UART receive driver is checked by eight tests, T1 to T8: nominal and burst reception, framing error, wrong baud rate, hardware overrun, buffer overflow, no interrupt storm, and flush. In the TUI, the family "UART RX T1-T8" is marked in the Tests tab and its Purpose window lists, for each test, what it checks and the expected result. The run flashes the `uart_diag` echo image, plays T1 to T8 (8/8 PASS), then flashes `hil-bench` back. Recorded with VHS from `docs/hil_tui_test_uart.tape`.
-
-![UART RX tests T1–T8 run from the TUI, with their Purpose window](docs/hil_tui_test_uart.gif)
 
 ## Roadmap
 
