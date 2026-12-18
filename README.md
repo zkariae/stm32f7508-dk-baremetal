@@ -8,7 +8,7 @@ Bare-metal C firmware for the STMicroelectronics STM32F7508-DK board (STM32F750N
 
 The bench firmware `hil-bench` speaks a line-based text protocol over the ST-LINK virtual COM port (UART, 115200 8N1). A pytest suite, a UART RX check and a terminal UI drive it from the host, and a Jenkins pipeline runs the tests on the board for each pull request.
 
-![HIL loop: the host sends CMD records over the UART, the firmware answers RESULT then END](docs/images/hil_loop.svg)
+![HIL loop animation: pytest sends CMD over the UART, the firmware drives LD1, answers RESULT then END, and the test passes](docs/images/hil_loop.gif)
 
 The host sends `CMD id=<n> command=<NAME> k=v…`. The firmware answers `RESULT id=<n> status=OK|ERR …`, then `END id=<n>`. The normative specification is [tests/protocol.md](tests/protocol.md) (protocol 2.0, RFC 2119 keywords).
 
