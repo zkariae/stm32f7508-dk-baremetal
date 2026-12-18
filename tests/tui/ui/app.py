@@ -47,12 +47,19 @@ Export (C4) writes report.md and report.html of the last run in its folder
 whatever the verdict, INTERRUPTED after a Stop included, and grey again while
 a run or an export is on its way. The report is written only on request; the
 report of a run killed with the TUI is rebuilt on the command line.
+Quit (ctrl+l or ctrl+q) with a finished run whose report was not exported
+asks whether to save it, Yes first: Yes writes it as Export does, then quits
+and prints its path on the terminal; a failed export keeps the TUI open with
+the error. No quits without it, Escape stays in the TUI. A Quit during an
+export quits once it is written. A run stopped by Quit is never offered.
 
 A progress box (ui/progress_box.py) follows the Export and a lost
 connection; one box at a time, a new event updates it in place.
   - Export: the gauge moves at each real step of the report (built 25%,
-    Markdown 50%, HTML 75%, both files written 100%); "Export done" closes
-    by itself after 2.5 s, "Export failed: <error>" stays until Escape.
+    Markdown 50%, HTML 75%, both files written 100%); "Export done: <path>"
+    closes by itself after 2.5 s, "Export failed: <error>" stays until Escape.
+    The path of report.md is relative to the repository, also in the message
+    bar; the bar keeps one line and ends a text too long with an ellipsis.
   - Connection: a lost session (SESSION_LOST) or a lost port shows a moving
     gauge with the keys to come back, "Connection back" closes it 2 s after
     CONNECTED. A Disconnect of the user, a busy port and the port released
@@ -80,12 +87,13 @@ application on the fake firmware and on fake runs.
 
 The TUI opens with the dialog theme of ui/theme.py and its ANSI palette, so
 the named colours of the panes stay readable on the grey. The Yes or No box
-has no frame, the screen behind it turns dark blue and No keeps the focus.
+has no frame, the screen behind it turns dark blue and No keeps the focus
+(Yes for the save question on quit).
 The command palette (ctrl+p) still offers the Textual themes; a dark one
 brings back the Textual palette, since ANSI replaces only the light one.
 
-Version: 1.11
-Date: 15/12/2026
+Version: 1.13
+Date: 17/12/2026
 Author: Z. BEN-AKKA
 History:
   1.0  09/11/2026  Initial version.
@@ -100,6 +108,8 @@ History:
   1.9  01/12/2026  Purpose window of the UART RX tests; TX/RX only monitor view during T1-T8, F8 toggles it.
   1.10 03/12/2026  The flash advice names the CMake target hil-bench-flash.
   1.11 15/12/2026  The DATA records of an answer go to the command pane.
+  1.12 17/12/2026  Export: the report path, relative to the repository, in the message bar and the Export box.
+  1.13 17/12/2026  Quit offers to save the report of the last run when it was not exported.
 """
 
 import collections
@@ -121,6 +131,7 @@ from adapters.board import parse_banner  # tests/host/hil is on the path once co
 from adapters.outcomes import HilOutcome
 from core import purposes, report, run_options
 from core.catalog import Catalog
+from core.paths import REPO
 from core.runner import RESULTS, Run
 from core.scenario import ScenarioError, load as load_scenario
 from core.session import Session, State
@@ -153,6 +164,7 @@ RUN_REFRESH = 0.2  # Seconds between two screen updates of a run, whatever its e
 RUN_BATCH = 2000  # Events handed over per update at most, so a backlog never blocks the UI
 EXPORT_DONE_CLOSE = 2.5  # Seconds the "Export done" box stays
 CONNECTION_BACK_CLOSE = 2.0  # Seconds the "Connection back" box stays
+SAVE_QUESTION = "Do you want to save the test report of this session?"
 CONNECTION_LOST = "Connection lost: press Recover (F7/^R) or Connect (F5/^N)"
 BOX_KEYS = (  # Application keys still active under the progress box
     Binding("f7,ctrl+r", "app.recover", "Recover", key_display="F7/^R"),
@@ -161,8 +173,20 @@ BOX_KEYS = (  # Application keys still active under the progress box
 )
 
 
-class ConfirmScreen(ModalScreen[bool]):
-    """Yes or No before a command with an effect, or for a scenario prompt."""
+def shown_path(path: Path) -> str:
+    """The path relative to the repository, short enough for the message bar; absolute when outside it."""
+    try:
+        return str(Path(path).resolve().relative_to(REPO))
+    except ValueError:
+        return str(path)
+
+
+class ConfirmScreen(ModalScreen[bool | None]):
+    """Yes or No before a command with an effect, or for a scenario prompt.
+
+    default_yes gives Yes the focus; escape_cancels makes Escape answer None
+    (neither Yes nor No) instead of No.
+    """
 
     DEFAULT_CSS = """
     ConfirmScreen { align: center middle; background: #000080 70%; }
@@ -170,11 +194,13 @@ class ConfirmScreen(ModalScreen[bool]):
     ConfirmScreen Horizontal { height: auto; margin-top: 1; align-horizontal: right; }
     ConfirmScreen Button { margin-left: 2; }
     """
-    BINDINGS = [("escape", "answer(False)", "No")]
+    BINDINGS = [("escape", "cancel", "No")]
 
-    def __init__(self, question: str):
+    def __init__(self, question: str, default_yes: bool = False, escape_cancels: bool = False):
         super().__init__()
         self.question = question
+        self.default_yes = default_yes
+        self.escape_cancels = escape_cancels
 
     def compose(self) -> ComposeResult:
         with Vertical():
@@ -184,14 +210,15 @@ class ConfirmScreen(ModalScreen[bool]):
                 yield Button("< Yes >", id="yes")
 
     def on_mount(self) -> None:
-        self.query_one("#no", Button).focus()  # The safe answer is the default
+        # The safe answer is the default: No before an effect, Yes when No would lose a report
+        self.query_one("#yes" if self.default_yes else "#no", Button).focus()
 
     @on(Button.Pressed)
     def _pressed(self, event: Button.Pressed) -> None:
         self.dismiss(event.button.id == "yes")
 
-    def action_answer(self, answer: bool) -> None:
-        self.dismiss(answer)
+    def action_cancel(self) -> None:
+        self.dismiss(None if self.escape_cancels else False)
 
 
 class SessionLost(HilOutcome):
@@ -262,7 +289,9 @@ class HilApp(App):
     #status { height: 1; }
     #bar { height: auto; }
     #bar Button { margin-right: 1; }
-    #message { width: 1fr; padding: 0 1; content-align: left middle; height: 1; }
+    /* One line: a long word (a path) would wrap out of sight; an ellipsis ends it instead */
+    #message { width: 1fr; padding: 0 1; content-align: left middle; height: 1;
+               text-wrap: nowrap; text-overflow: ellipsis; }
     #tabs { height: 1fr; }
     #tabs TabPane { padding: 0; }
     CommandsPane, TestsPane { height: 1fr; }
@@ -320,6 +349,8 @@ class HilApp(App):
         self.run_events = collections.deque()  # Run events waiting for the next refresh
         self.last_folder = None  # Folder of the last finished run: what Export writes the report of
         self.exporting = False
+        self.exported_folder = None  # Run folder of the last report written: Quit does not offer it again
+        self.leave_after_export = False  # Quit is waiting for the export to end
         self.export_progress = 0  # Last step of the export done, in percent
         self.box = None  # The progress box shown, or None
         self.connection_lost = False  # The Connection box was shown since the last connection
@@ -385,6 +416,11 @@ class HilApp(App):
         """A run has ended, no other one is on its way and no export is being written (C4)."""
         return (self.last_folder is not None and self.active_run is None and self.pending_run is None
                 and not self.exporting)
+
+    @property
+    def report_unsaved(self) -> bool:
+        """The last run has ended and its report was not written since: Quit offers to save it."""
+        return self.can_export and self.last_folder != self.exported_folder
 
     # Session events, called from the session thread
 
@@ -815,14 +851,21 @@ class HilApp(App):
 
     def _exported(self, folder: Path, markdown: Path | None, error: str | None) -> None:
         self.exporting = False
+        leave, self.leave_after_export = self.leave_after_export, False
         if error is not None:
             self._say(f"Report not written: {error}", "bold red")
             if not self.connection_lost:  # A lost connection keeps its box
                 self._show_box("Export", f"Export failed: {error}", self.export_progress)
         else:
-            self._say(f"Report written: {markdown.parent}/report.md and report.html", "green")
+            self.exported_folder = folder
+            shown = shown_path(markdown)
+            message = f"Report written: {shown} (+ report.html)"
+            if leave:  # Asked on Quit: the path stays on the terminal once the screen is gone
+                self._leave(message)
+                return
+            self._say(message, "green")
             if not self.connection_lost:
-                self._show_box("Export", "Export done", 100, EXPORT_DONE_CLOSE)
+                self._show_box("Export", f"Export done: {shown}", 100, EXPORT_DONE_CLOSE)
 
     def action_toggle_monitor(self) -> None:
         """Show or hide the monitor; lines keep arriving while it is hidden."""
@@ -838,7 +881,16 @@ class HilApp(App):
 
     async def action_quit(self) -> None:
         if self.active_run is None:
-            self._leave()
+            if isinstance(self.screen, ConfirmScreen) and self.screen.question == SAVE_QUESTION:
+                return  # Already asked: the open question takes the answer
+            if self.exporting:
+                self.leave_after_export = True  # Quits once the report is written
+                self._say("Quitting once the report is written...", "bold yellow")
+            elif self.report_unsaved:
+                self.push_screen(ConfirmScreen(SAVE_QUESTION, default_yes=True, escape_cancels=True),
+                                 self._save_answer)
+            else:
+                self._leave()
         elif self.quitting:
             self.active_run.stop()  # Second Quit: a deferred Stop is forced
         else:
@@ -853,9 +905,20 @@ class HilApp(App):
         self.active_run.stop()
         self._say("Stopping the run before quitting (Quit again forces it during a flash)...", "bold yellow")
 
-    def _leave(self) -> None:
+    def _save_answer(self, answer: bool | None) -> None:
+        """The save question on Quit: Yes exports then quits, No quits, Escape (None) stays."""
+        if answer is None:
+            return
+        if answer and self.can_export:
+            self.leave_after_export = True
+            self.action_export()
+        else:
+            self._leave()
+
+    def _leave(self, message: str | None = None) -> None:
+        """Stop the session and close the TUI; message is printed on the terminal after the screen."""
         if self.handler is not None:
             detach(self.handler)
             self.handler = None
         self.session.shutdown()  # Closes the port
-        self.exit()
+        self.exit(message=message)

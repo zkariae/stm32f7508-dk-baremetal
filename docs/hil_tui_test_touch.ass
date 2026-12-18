@@ -1,0 +1,54 @@
+[Script Info]
+; SPDX-License-Identifier: MIT
+; /*!
+; ****************************
+; \file       docs/hil_tui_test_touch.ass
+; \brief      Part captions of the touch demo GIF (TUI and phone camera, recorded with OBS).
+;
+; \author     Z. BEN-AKKA
+; \version    1.0
+; \date       17/12/2026
+;
+; \details
+;   One caption per part of docs/hil_tui_test_touch.gif, shown in a 40 px
+;   band added below the 1280x720 picture, so neither the TUI nor the camera
+;   view is hidden. The GIF is the OBS video sped up, 6 frames per second.
+;   Each caption starts on the first frame of its part, read on the GIF:
+;   the Tests tab, then the "now" line of the Run pane (test_touch_id,
+;   test_touch_accuracy[target1], test_touch_draw). Measure them again on
+;   a new recording. From the repository root, two passes (split in one
+;   pass keeps every frame in memory), each command on one line:
+;     ffmpeg -i docs/hil_tui_test_touch.gif -vf "pad=1280:760:0:0:black,
+;       ass=docs/hil_tui_test_touch.ass,palettegen=stats_mode=diff"
+;       work/touch_palette.png
+;     ffmpeg -i docs/hil_tui_test_touch.gif -i work/touch_palette.png -lavfi
+;       "[0:v]pad=1280:760:0:0:black,ass=docs/hil_tui_test_touch.ass[v];
+;       [v][1:v]paletteuse=dither=none" work/hil_tui_test_touch.gif
+;   then copy work/hil_tui_test_touch.gif over the docs GIF. Run them on
+;   the GIF without captions (git history): run on a captioned GIF, they
+;   add a second band.
+;   [Script Info] stays the first line: libass reads it as the file type.
+;
+; \section hil_tui_test_touch_ass_version_history Version history
+; | Version | Date       | Author      | Description      |
+; |:-------:|:----------:|:------------|:-----------------|
+; | 1.0     | 17/12/2026 | Z. BEN-AKKA | Initial version. |
+; ****************************
+; */
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 760
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Part,DejaVu Sans,22,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,2,10,10,9,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:02.00,Part,,0,0,0,,1. TUI connected to hil-bench on the board (HELLO, CAPS)
+Dialogue: 0,0:00:02.00,0:00:04.50,Part,,0,0,0,,2. Tests tab: 7 touch tests marked, operator option HIL_OPERATOR=1
+Dialogue: 0,0:00:04.50,0:00:06.00,Part,,0,0,0,,3. test_touch_id: read the ID of the FT5336 touch controller
+Dialogue: 0,0:00:06.00,0:00:10.25,Part,,0,0,0,,4. test_touch_accuracy: touch 5 random circles, distance measured
+Dialogue: 0,0:00:10.25,0:00:30.00,Part,,0,0,0,,5. test_touch_draw: draw on the LCD, lift the finger 3 s to finish

@@ -8,7 +8,7 @@ Bare-metal C firmware for the STMicroelectronics STM32F7508-DK board (STM32F750N
 
 The bench firmware `hil-bench` speaks a line-based text protocol over the ST-LINK virtual COM port (UART, 115200 8N1). A pytest suite, a UART RX check and a terminal UI drive it from the host, and a Jenkins pipeline runs the tests on the board for each pull request.
 
-![HIL loop: the host sends CMD records over the UART, the firmware answers RESULT then END](docs/images/hil_loop.svg)
+![HIL loop animation: pytest sends CMD over the UART, the firmware drives LD1, answers RESULT then END, and the test passes](docs/images/hil_loop.gif)
 
 The host sends `CMD id=<n> command=<NAME> k=v…`. The firmware answers `RESULT id=<n> status=OK|ERR …`, then `END id=<n>`. The normative specification is [tests/protocol.md](tests/protocol.md) (protocol 2.0, RFC 2119 keywords).
 
@@ -121,19 +121,35 @@ More details: [HIL tests](tests/host/hil/run_tests.md), [UART RX checks](tests/h
 
 ## Demonstrations
 
+### UART tests T1–T8
+
+The UART receive driver is checked by eight tests, T1 to T8: nominal and burst reception, framing error, wrong baud rate, hardware overrun, buffer overflow, no interrupt storm, and flush. The goal of these eight tests is to ensure that the serial link between the PC and the STM32, which carries the HIL protocol, works correctly and meets its specification. Recorded with VHS from [docs/hil_tui_test_uart.tape](docs/hil_tui_test_uart.tape), step captions from [docs/hil_tui_test_uart.ass](docs/hil_tui_test_uart.ass).
+
+![UART tests T1–T8 run from the TUI, with their Purpose window](docs/hil_tui_test_uart.gif)
+
+### QSPI flash from the TUI commands
+
+The N25Q128A QSPI flash is driven from the TUI Commands tab, in free form. The goal of this demo is to read the flash ID, then erase, write and read back data inside the allocated test area (0x00FF0000–0x00FFFFFF); `QSPI_ERASE` and `QSPI_WRITE` outside this area are refused with `INVALID_ARGUMENT`. Recorded with VHS from [docs/hil_tui_test_qspi.tape](docs/hil_tui_test_qspi.tape), step captions from [docs/hil_tui_test_qspi.ass](docs/hil_tui_test_qspi.ass).
+
+![QSPI commands sent from the TUI, the data read back shown as text](docs/hil_tui_test_qspi.gif)
+
 ### LCD drawing from the TUI commands
 
-From the TUI Commands tab, in free form, 89 requests (`LCD_INIT`, then `LCD_FILL`, `LCD_TEXT`, `LCD_LINE` and `LCD_CIRCLE`) draw a scene on the LCD: title, sun, clouds, house, tree and grass. Then 4 `LCD_PIXEL` requests read colours back from the framebuffer. A phone camera films the board while the TUI runs. The TUI part is recorded with VHS, script [docs/hil_tui_test_draw.tape](docs/hil_tui_test_draw.tape) (`vhs docs/hil_tui_test_draw.tape`); the board with OBS. Both are synchronised side by side and played 1.25× faster; the GIF opens on the final result.
+The LCD is driven from the TUI Commands tab, in free form. The goal of this demo is to draw a scene on the LCD (title, sun, clouds, house, tree and grass) with 89 requests (`LCD_INIT`, then `LCD_FILL`, `LCD_TEXT`, `LCD_LINE` and `LCD_CIRCLE`), then read pixels back from the framebuffer with 4 `LCD_PIXEL` requests. The TUI part is recorded with VHS from [docs/hil_tui_test_draw.tape](docs/hil_tui_test_draw.tape), the board with a phone camera and OBS; both are synchronised side by side, played 1.25× faster, and the GIF opens on the final result.
 
 ![LCD scene drawn from the TUI commands, filmed on the board](docs/hil_tui_test_draw.gif)
-
-Full video: [YouTube Short](https://www.youtube.com/shorts/sAvbU3a9PFo).
 
 ### Touch test
 
 The TUI runs `cases/test_touch.py` with the operator option (`HIL_OPERATOR=1`) while a phone camera films the board. The operator touches 5 random target circles shown on the LCD, each reported PASS with the measured distance, then draws on the screen for `test_touch_draw`. Recorded with OBS.
 
 ![Touch test run from the TUI, filmed with a phone camera](docs/hil_tui_test_touch.gif)
+
+### Test report export
+
+Two pytest files, `test_led.py` and `test_smoke.py`, are marked in the TUI Tests tab and run on the board (14 tests). The goal of this demo is to keep a record of a run: Export writes `report.md` and `report.html` in the run folder and shows the path of `report.md`; the report is then read in the terminal, from the verdict and the totals down to the outcome of each test. Recorded with VHS from [docs/hil_tui_export.tape](docs/hil_tui_export.tape), played 1.5× faster.
+
+![A short pytest run, its Export, and report.md read in the terminal](docs/hil_tui_export.gif)
 
 ## Roadmap
 
