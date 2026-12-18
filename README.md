@@ -145,6 +145,12 @@ The TUI runs `cases/test_touch.py` with the operator option (`HIL_OPERATOR=1`) w
 
 ![Touch test run from the TUI, filmed with a phone camera](docs/hil_tui_test_touch.gif)
 
+### Test report export
+
+Two pytest files, `test_led.py` and `test_smoke.py`, are marked in the TUI Tests tab and run on the board (14 tests). The goal of this demo is to keep a record of a run: Export writes `report.md` and `report.html` in the run folder and shows the path of `report.md`; the report is then read in the terminal, from the verdict and the totals down to the outcome of each test. Recorded with VHS from [docs/hil_tui_export.tape](docs/hil_tui_export.tape), played 1.5× faster.
+
+![A short pytest run, its Export, and report.md read in the terminal](docs/hil_tui_export.gif)
+
 ## Roadmap
 
 - [ ] Bootloader update over DFU
